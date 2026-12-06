@@ -1,5 +1,17 @@
+_G._417_gen = (_G._417_gen or 0) + 1
+local _configGen = _G._417_gen
+pcall(function()
+    if _G._417_setContinuityNoCD then _G._417_setContinuityNoCD(false) end
+end)
+_G._417_setContinuityNoCD = nil
+-- Undo ability patches left by older builds of this script.
+pcall(function()
+    if _G._417_setAbilityMacro then _G._417_setAbilityMacro(false) end
+end)
+_G._417_setAbilityMacro = nil
+_G._417_abilityMacro = nil
 _G._417_conns = _G._417_conns or {}
-local function VMaxTrack(conn)
+local function GrimeraTrack(conn)
     if conn ~= nil then
         local list = _G._417_conns
         if #list >= 256 then
@@ -19,6 +31,49 @@ local function VMaxTrack(conn)
     return conn
 end
 
+-- Game callbacks must never throw; client errors kick with HSH-P3.
+_G._417_guardCallback = function(name, fn)
+    return function(...)
+        local ok, err = xpcall(fn, debug.traceback, ...)
+        if not ok then
+            warn("[grimera] " .. tostring(name) .. " error: " .. tostring(err))
+        end
+    end
+end
+
+local function GrimeraStopIrisCycles(keepInternal)
+    if type(getconnections) ~= "function" then
+        return 0
+    end
+    local runService = game:GetService("RunService")
+    local stopped = 0
+    for _, signal in ipairs({ runService.Heartbeat, runService.RenderStepped, runService.Stepped }) do
+        local ok, connections = pcall(getconnections, signal)
+        if ok and type(connections) == "table" then
+            for _, connection in ipairs(connections) do
+                local callback = connection.Function
+                if type(callback) == "function" then
+                    local internal = nil
+                    for i = 1, 32 do
+                        local upOk, value = pcall(debug.getupvalue, callback, i)
+                        if not upOk then break end
+                        if type(value) == "table" and rawget(value, "_cycle") ~= nil
+                            and rawget(value, "_widgets") ~= nil then
+                            internal = value
+                            break
+                        end
+                    end
+                    if internal ~= nil and internal ~= keepInternal then
+                        pcall(function() connection:Disconnect() end)
+                        stopped += 1
+                    end
+                end
+            end
+        end
+    end
+    return stopped
+end
+
 if _G.primas then
     pcall(function()
         if _G._417_conns then
@@ -29,37 +84,237 @@ if _G.primas then
         end
     end)
     pcall(function()
+        if type(getconnections) ~= "function" then return end
+        local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+        if not remotes then return end
+        for _, name in ipairs({ "ParrySuccessAll", "ParryAttempt", "ParrySuccess", "PlaySound", "PlayVisuals" }) do
+            local remote = remotes:FindFirstChild(name)
+            if remote and remote:IsA("RemoteEvent") then
+                local ok, conns = pcall(getconnections, remote.OnClientEvent)
+                if ok and type(conns) == "table" then
+                    for _, conn in ipairs(conns) do
+                        pcall(function()
+                            if type(conn.Enable) == "function" then conn:Enable() end
+                        end)
+                    end
+                end
+            end
+        end
+    end)
+    pcall(function()
+        local conns = _G._417_noRenderConns
+        if conns then
+            for _, list in pairs(conns) do
+                for _, conn in ipairs(list) do
+                    pcall(function() conn:Disconnect() end)
+                end
+            end
+            _G._417_noRenderConns = nil
+        end
+    end)
+    pcall(function()
+        local cache = _G._417_noRenderCache
+        if cache then
+            for inst, props in pairs(cache) do
+                pcall(function()
+                    for prop, value in pairs(props) do
+                        inst[prop] = value
+                    end
+                end)
+            end
+            _G._417_noRenderCache = nil
+        end
+    end)
+    pcall(function()
+        _G._417_noRenderMapFloors = nil
+    end)
+    pcall(function()
+        local clouds = _G._417_noRenderClouds
+        if type(clouds) == "table" then
+            for _, entry in ipairs(clouds) do
+                local inst, parent = entry.inst, entry.parent
+                if inst and parent then
+                    pcall(function()
+                        if inst.Parent == nil then inst.Parent = parent end
+                    end)
+                end
+            end
+            _G._417_noRenderClouds = nil
+        end
+    end)
+    pcall(function()
+        local groups = _G._417_musicBaseVolumes
+        if type(groups) == "table" then
+            for group, volume in pairs(groups) do
+                pcall(function() group.Volume = volume end)
+            end
+            _G._417_musicBaseVolumes = nil
+        end
+    end)
+    pcall(function()
         if _G._417_input_conn then _G._417_input_conn:Disconnect() end
+    end)
+    pcall(function()
+        local spoof = _G._417_userSpoof
+        if spoof and type(spoof.uninstall) == "function" then spoof.uninstall() end
+    end)
+    pcall(function()
+        if RestoreDefaultAnimations then RestoreDefaultAnimations(0) end
+    end)
+    pcall(function()
+        if _G._417_disableExplosion then _G._417_disableExplosion() end
+    end)
+    pcall(function()
+        if _G._417_disableOthersAvatar then _G._417_disableOthersAvatar() end
+    end)
+    pcall(function()
+        if _G._417_disableSwordChanger then _G._417_disableSwordChanger() end
     end)
     pcall(function()
         if _G._417_shutdown then _G._417_shutdown() end
     end)
     pcall(function()
+        if _G._417_setWindCloakNoCD then _G._417_setWindCloakNoCD(false) end
+        if _G._417_setShadowStepNoCD then _G._417_setShadowStepNoCD(false) end
+        if _G._417_setNinjaDashNoCD then _G._417_setNinjaDashNoCD(false) end
+    end)
+    pcall(function()
+        GrimeraStopIrisCycles(nil)
+    end)
+    pcall(function()
+        local tracks = _G._417_animTracks
+        if tracks then
+            for _, track in ipairs(tracks) do
+                pcall(function()
+                    if track.IsPlaying then track:Stop(0) end
+                end)
+            end
+            _G._417_animTracks = {}
+        end
+    end)
+    pcall(function()
         if _G._417_window then _G._417_window:Destroy() end
     end)
     pcall(function()
-        local target = game:FindFirstChild("CoreGui") or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-        for _, gui in ipairs(target:GetChildren()) do
-            if gui.Name == "VMax_Notifications" or gui.Name == "Iris_Window" or gui.Name == "VMax_Error"
-                or gui.Name == "VMax_KeySystem" or gui.Name == "VMax_spam_btn" or gui.Name == "VMax_hud_stats"
-                or gui.Name == "VMax_ball_speed" or gui.Name == "VMax_peptide_hud" or gui.Name == "VMax_mobile_toggle" then
-                gui:Destroy()
+        local parents = {
+            game:FindFirstChild("CoreGui"),
+            game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui"),
+        }
+        local ok, hui = pcall(gethui)
+        if ok and hui then parents[#parents + 1] = hui end
+        for _, parent in ipairs(parents) do
+            if parent then
+                for _, child in ipairs(parent:GetChildren()) do
+                    if child.Name == "Iris_Root" or child.Name == "Grimera_Notifications" or child.Name == "Iris_Window"
+                        or child.Name == "Grimera_Error" or child.Name == "Grimera_KeySystem"
+                        or child.Name == "Grimera_spam_btn" or child.Name == "Grimera_ball_speed"
+                        or child.Name == "Grimera_peptide_hud" or child.Name == "Grimera_mobile_toggle" then
+                        child:Destroy()
+                    end
+                end
             end
         end
     end)
     pcall(function()
         for _, d in ipairs(workspace:GetDescendants()) do
-            if d.Name == "VMax_AbilityESP" then
+            if d.Name == "Grimera_AbilityESP" then
                 d:Destroy()
             end
         end
     end)
     _G._417_window = nil
+    _G._417_windowSetupInstance = nil
+    _G._417_uiRoot = nil
+    _G._417_irisInternal = nil
     _G._417_shutdown = nil
+    _G._417_setWindCloakNoCD = nil
+    _G._417_setShadowStepNoCD = nil
+    _G._417_setNinjaDashNoCD = nil
     _G._417_input_conn = nil
     _G.primas = nil
 end
 _G.primas = true
+
+_G._417_cleanups = _G._417_cleanups or {}
+local function RegisterCleanup(fn)
+    if type(fn) == "function" then
+        _G._417_cleanups[#_G._417_cleanups + 1] = fn
+    end
+end
+
+local GRIMERA_STALE_UI_NAMES = {
+    Grimera_Notifications = true,
+    Grimera_spam_btn = true,
+    Grimera_ball_speed = true,
+    Grimera_peptide_hud = true,
+}
+
+local function GrimeraUiParents()
+    local list = {}
+    local seen = {}
+    local function add(parent)
+        if parent and not seen[parent] then
+            seen[parent] = true
+            list[#list + 1] = parent
+        end
+    end
+    add(game:FindFirstChild("CoreGui"))
+    local player = game:GetService("Players").LocalPlayer
+    if player then
+        add(player:FindFirstChild("PlayerGui"))
+    end
+    local ok, hui = pcall(gethui)
+    if ok then add(hui) end
+    return list
+end
+
+local function GrimeraSweepStaleUi(gen)
+    local keepInternal = _G._417_irisInternal
+    if keepInternal ~= nil then
+        pcall(GrimeraStopIrisCycles, keepInternal)
+    end
+    for _, parent in ipairs(GrimeraUiParents()) do
+        for _, child in ipairs(parent:GetChildren()) do
+            if child.Name == "Iris_Root" then
+                if child:GetAttribute("GrimeraOwner") ~= gen then
+                    pcall(function() child:Destroy() end)
+                end
+            elseif GRIMERA_STALE_UI_NAMES[child.Name] then
+                if child:GetAttribute("GrimeraGen") ~= gen then
+                    pcall(function() child:Destroy() end)
+                end
+            end
+        end
+    end
+end
+
+local function GrimeraWatchStrayUi(gen)
+    local function watch(parent)
+        GrimeraTrack(parent.ChildAdded:Connect(function(child)
+            if _G._417_gen ~= gen then return end
+            if child.Name == "Iris_Root" then
+                task.defer(function()
+                    if _G._417_gen ~= gen then return end
+                    if child.Parent and child:GetAttribute("GrimeraOwner") ~= gen then
+                        local keepInternal = _G._417_irisInternal
+                        if keepInternal ~= nil then
+                            pcall(GrimeraStopIrisCycles, keepInternal)
+                        end
+                        pcall(function() child:Destroy() end)
+                    end
+                end)
+            elseif GRIMERA_STALE_UI_NAMES[child.Name] then
+                task.defer(function()
+                    if _G._417_gen ~= gen then return end
+                    if child.Parent and child:GetAttribute("GrimeraGen") ~= gen then
+                        pcall(function() child:Destroy() end)
+                    end
+                end)
+            end
+        end))
+    end
+    for _, parent in ipairs(GrimeraUiParents()) do watch(parent) end
+end
 
 do
     local DeviceSpoof = {
@@ -102,7 +357,7 @@ do
     local userInputService = game:GetService("UserInputService")
     local teleportService = game:GetService("TeleportService")
 
-    local DEVICE_FILE = "VMax_Device_" .. tostring(game.GameId) .. ".txt"
+    local DEVICE_FILE = "Grimera_Device_" .. tostring(game.GameId) .. ".txt"
     local DEVICE_LABELS = { PC = "PC", Phone = "Mobile", Tablet = "Tablet", Console = "Console" }
     local DEVICE_VALUES = { Off = true, PC = true, Phone = true, Tablet = true, Console = true }
     local REPORT_SOURCES = { "PlayerProfileController", "AnalyticsController" }
@@ -341,6 +596,7 @@ end)
     EnableDeviceSpoofer = function(target)
         target = normalizeDevice(target)
         DeviceSpoof.target = target
+        if _G._417_writeRestore then _G._417_writeRestore() end
         if type(writefile) ~= "function" then return false end
         local queue = nil
         if type(queueonteleport) == "function" then
@@ -405,8 +661,7 @@ repeat task.wait() until game:IsLoaded()
 
 cloneref = cloneref or function(x) return x end
 
--- ==== core setup (scoped: keeps the main chunk under Luau's 200-local limit) ====
-local BallsFolder, AliveFolder, RuntimeFolder, ReplicatedStorage, UserInputService, RunService, Players, Debris, Stats, TweenService, Lighting, InsertService, LocalPlayer, PeptideRunning, config, SaveConfig, VANTA_BG, VANTA_CARD, PURE_WHITE, RED_GLOW, RED_SOFT, ApplyVantaShimmer, StepVisualAnimations, cachedTrainingBalls, isInLobby, is_player_alive_and_in_alive, hasBallAnywhere, VMaxDiag, irisOk, Iris, Notify, VMaxApplyIrisBackground, VMaxIsTouch
+local BallsFolder, AliveFolder, RuntimeFolder, ReplicatedStorage, UserInputService, RunService, Players, Debris, Stats, TweenService, Lighting, InsertService, CollectionService, LocalPlayer, PeptideRunning, config, SaveConfig, CfgPos, VANTA_BG, VANTA_CARD, PURE_WHITE, RED_GLOW, RED_SOFT, MUTED_WHITE, ApplyVantaShimmer, StepVisualAnimations, cachedTrainingBalls, isInLobby, is_player_alive_and_in_alive, hasBallAnywhere, GrimeraDiag, irisOk, Iris, Notify, GrimeraApplyIrisBackground, GrimeraIsTouch
 do
 BallsFolder = workspace:WaitForChild("Balls")
 AliveFolder = workspace:WaitForChild("Alive")
@@ -421,13 +676,14 @@ TweenService = cloneref(game:GetService("TweenService"))
 local HttpService = cloneref(game:GetService("HttpService"))
 Lighting = cloneref(game:GetService("Lighting"))
 InsertService = cloneref(game:GetService("InsertService"))
+CollectionService = cloneref(game:GetService("CollectionService"))
 LocalPlayer = Players.LocalPlayer
 
 PeptideRunning = false
 
--- Peptide animation spam payload (scoped so its locals do not use up the chunk's registers)
 do
     local peptideRand, peptideUis = Random.new(), game:GetService("UserInputService")
+    local peptideGen = _G._417_gen
     local peptideMsg = "M"
     local f, k, v = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", "\u{1F468}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F48B}\u{200D}\u{1F468}", "\u{2764}\u{FE0F}"
     local budget, filler = 255 - (14 + #peptideMsg + 6), ""
@@ -435,21 +691,21 @@ do
     if #filler < budget then filler ..= string.rep("X", budget - #filler) end
 
     local peptideAnim
-    local function updatePeptideAnim() 
-        peptideAnim = (LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()):WaitForChild("Humanoid"):WaitForChild("Animator") 
+    local function updatePeptideAnim()
+        peptideAnim = (LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()):WaitForChild("Humanoid"):WaitForChild("Animator")
     end
-    updatePeptideAnim() 
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(updatePeptideAnim))
+    updatePeptideAnim()
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(updatePeptideAnim))
 
-    for i = 1, 2 do 
+    for i = 1, 2 do
         task.spawn(function()
-            while true do
-                if PeptideRunning and peptideAnim then 
-                    pcall(replicatesignal, peptideAnim.OnCombinedUpdate, "http=507770677"..peptideMsg..string.format("%06x", peptideRand:NextInteger(0, 0xFFFFFF))..filler, true, 0, 0.0001, 0, 0, Enum.AnimationPriority.Core, true, 255) 
+            while _G._417_gen == peptideGen do
+                if PeptideRunning and peptideAnim then
+                    pcall(replicatesignal, peptideAnim.OnCombinedUpdate, "http=507770677"..peptideMsg..string.format("%06x", peptideRand:NextInteger(0, 0xFFFFFF))..filler, true, 0, 0.0001, 0, 0, Enum.AnimationPriority.Core, true, 255)
                 end
                 task.wait(0.001)
             end
-        end) 
+        end)
     end
 end
 
@@ -459,20 +715,34 @@ config = {
     random_accuracy_min = 35,
     random_accuracy_max = 75,
     curve_method = "camera",
+    clash_dot = false,
+    aim_targeting = "mouse",
     auto_parry = false,
     auto_parry_keybind = "T",
+    parry_type_ap = "fireserver",
+    parry_type_apm = "fireserver",
+    dribble_preclick = false,
     manual_spam = false,
-    clash_sword_jitter = true,
     animfix = true,
     spam_keybind = "E",
     spam_cps = 480,
+    spam_ver = "true spam",
     show_spam = false,
-    show_ball_speed = false,
-    show_ping_cps = false,
+    show_lagger = false,
+    show_ap = false,
+    show_ball_speed = true,
     sword_changer = false,
     sword_name = "",
+    explosion_changer = false,
+    explosion_name = "",
     avatar_spoofer = false,
     avatar_id = "",
+    others_avatar_spoofer = false,
+    others_avatar_id = "",
+    username_spoofer = false,
+    username_spoof = "",
+    others_username_spoofer = false,
+    others_username_spoof = "",
     hat_spoofer = false,
     hat_accessory_id = "",
     winstreak_spoofer = false,
@@ -484,52 +754,112 @@ config = {
     cooldown_protection = false,
     peptide_spam = false,
     peptide_keybind = "G",
+    thunder_nocd = false,
+    dash_nocd = false,
+    super_jump_nocd = false,
+    immortality = false,
+    immortal_mode = "triangle",
     optim = {
         headless = false,
         korblox = false,
         noRender = true,
-        fpsBoost = true,
         antiLag = true,
     },
 }
 
-local CONFIG_FILE = "vmax_config.json"
+CfgPos = {}
+function CfgPos.encUDim2(pos)
+    if typeof(pos) ~= "UDim2" then return nil end
+    return { xs = pos.X.Scale, xo = pos.X.Offset, ys = pos.Y.Scale, yo = pos.Y.Offset }
+end
+function CfgPos.decUDim2(t, default)
+    if type(t) ~= "table" then return default end
+    local xs, xo = tonumber(t.xs), tonumber(t.xo)
+    local ys, yo = tonumber(t.ys), tonumber(t.yo)
+    if not (xs and xo and ys and yo) then return default end
+    return UDim2.new(xs, xo, ys, yo)
+end
+function CfgPos.encVec2(v)
+    if typeof(v) ~= "Vector2" then return nil end
+    return { x = v.X, y = v.Y }
+end
+function CfgPos.decVec2(t, default)
+    if type(t) ~= "table" then return default end
+    local x, y = tonumber(t.x), tonumber(t.y)
+    if not (x and y) then return default end
+    return Vector2.new(x, y)
+end
+function CfgPos.cleanUDim2(t)
+    return CfgPos.encUDim2(CfgPos.decUDim2(t))
+end
+function CfgPos.cleanVec2(t)
+    return CfgPos.encVec2(CfgPos.decVec2(t))
+end
+function CfgPos.saver(key)
+    return function(pos)
+        local encoded = CfgPos.encUDim2(pos)
+        if encoded then
+            config[key] = encoded
+            SaveConfig(false)
+        end
+    end
+end
+
+local CONFIG_FILE = "grimera_config.json"
 local _loadingConfig = true
 local _saveQueued = false
 
 SaveConfig = function(immediate)
     if _loadingConfig then return end
+    if _G._417_gen ~= _configGen then return end
     if not immediate then
         if _saveQueued then return end
         _saveQueued = true
         task.delay(0.45, function()
+            if _G._417_gen ~= _configGen then return end
             _saveQueued = false
             SaveConfig(true)
         end)
         return
     end
     task.defer(function()
+        if _G._417_gen ~= _configGen then return end
         pcall(function()
             local data = {
                 auto_parry = config.auto_parry,
                 auto_parry_keybind = config.auto_parry_keybind,
+                dribble_preclick = config.dribble_preclick,
+                manual_spam = config.manual_spam,
                 accuracy = config.accuracy,
                 random_accuracy_35_75 = config.random_accuracy_35_75,
                 random_accuracy_min = config.random_accuracy_min,
                 random_accuracy_max = config.random_accuracy_max,
                 curve_method = config.curve_method,
-                clash_sword_jitter = config.clash_sword_jitter,
+                clash_dot = config.clash_dot,
+                aim_targeting = config.aim_targeting,
+                parry_type_ap = config.parry_type_ap,
+                parry_type_apm = config.parry_type_apm,
                 animfix = config.animfix,
                 show_spam = config.show_spam,
+                show_lagger = config.show_lagger,
+                show_ap = config.show_ap,
                 show_ball_speed = config.show_ball_speed,
-                show_ping_cps = config.show_ping_cps,
                 optim = config.optim,
                 spam_keybind = config.spam_keybind,
                 spam_cps = config.spam_cps,
+                spam_ver = config.spam_ver,
                 sword_changer = config.sword_changer,
                 sword_name = config.sword_name,
+                explosion_changer = config.explosion_changer,
+                explosion_name = config.explosion_name,
                 avatar_spoofer = config.avatar_spoofer,
                 avatar_id = config.avatar_id,
+                others_avatar_spoofer = config.others_avatar_spoofer,
+                others_avatar_id = config.others_avatar_id,
+                username_spoofer = config.username_spoofer,
+                username_spoof = config.username_spoof,
+                others_username_spoofer = config.others_username_spoofer,
+                others_username_spoof = config.others_username_spoof,
                 hat_spoofer = config.hat_spoofer,
                 hat_accessory_id = config.hat_accessory_id,
                 winstreak_spoofer = config.winstreak_spoofer,
@@ -541,7 +871,21 @@ SaveConfig = function(immediate)
                 cooldown_protection = config.cooldown_protection,
                 peptide_spam = config.peptide_spam,
                 peptide_keybind = config.peptide_keybind,
+                thunder_nocd = config.thunder_nocd,
+                dash_nocd = config.dash_nocd,
+                super_jump_nocd = config.super_jump_nocd,
+                immortality = config.immortality,
+                immortal_mode = config.immortal_mode,
+                window_size = config.window_size,
+                window_pos = config.window_pos,
+                hud_spam_pos = config.hud_spam_pos,
+                hud_speed_pos = config.hud_speed_pos,
+                hud_peptide_pos = config.hud_peptide_pos,
+                hud_lagger_pos = config.hud_lagger_pos,
+                hud_ap_pos = config.hud_ap_pos,
+                hud_mobile_pos = config.hud_mobile_pos,
             }
+            if _G._417_writeRestore then _G._417_writeRestore() end
             if writefile then writefile(CONFIG_FILE, HttpService:JSONEncode(data)) end
         end)
     end)
@@ -553,6 +897,8 @@ pcall(function()
         if ok and type(data) == "table" then
             if data.auto_parry ~= nil then config.auto_parry = data.auto_parry end
             if data.auto_parry_keybind then config.auto_parry_keybind = tostring(data.auto_parry_keybind) end
+            if data.dribble_preclick ~= nil then config.dribble_preclick = data.dribble_preclick end
+            if data.manual_spam ~= nil then config.manual_spam = data.manual_spam end
             if data.accuracy ~= nil then
                 local n = tonumber(data.accuracy)
                 config.accuracy = n and math.clamp(n, 1, 100) or 65
@@ -570,30 +916,58 @@ pcall(function()
                 if n then config.random_accuracy_max = math.clamp(math.floor(n), 35, 75) end
             end
             if config.random_accuracy_min > config.random_accuracy_max then
-                config.random_accuracy_min = config.random_accuracy_max
+                config.random_accuracy_min, config.random_accuracy_max = config.random_accuracy_max, config.random_accuracy_min
             end
             if data.curve_method then config.curve_method = data.curve_method end
-            if data.clash_sword_jitter ~= nil then config.clash_sword_jitter = data.clash_sword_jitter end
+            if data.clash_dot ~= nil then config.clash_dot = data.clash_dot end
+            if data.aim_targeting then
+                local mode = tostring(data.aim_targeting)
+                if mode == "mouse" or mode == "camera" then config.aim_targeting = mode end
+            end
+            local function validParryType(value)
+                local mode = tostring(value or "")
+                if mode == "keyboard" then return "keyboard (m/indev)" end
+                if mode == "hardware" then return "hardware (m/indev)" end
+                if mode == "fireserver (indev)" then return "fireserver" end
+                if mode == "fireserver" or mode == "remote (indev)" or mode == "hardware (m/indev)" or mode == "keyboard (m/indev)" then
+                    return mode
+                end
+            end
+            local legacyParryType = validParryType(data.parry_type)
+            config.parry_type_ap = validParryType(data.parry_type_ap) or legacyParryType or config.parry_type_ap
+            config.parry_type_apm = validParryType(data.parry_type_apm) or legacyParryType or config.parry_type_apm
             if data.animfix ~= nil then config.animfix = data.animfix end
             if data.show_spam ~= nil then config.show_spam = data.show_spam end
+            if data.show_lagger ~= nil then config.show_lagger = data.show_lagger end
+            if data.show_ap ~= nil then config.show_ap = data.show_ap end
             if data.show_ball_speed ~= nil then config.show_ball_speed = data.show_ball_speed end
-            if data.show_ping_cps ~= nil then config.show_ping_cps = data.show_ping_cps end
             if type(data.optim) == "table" then
                 if data.optim.headless ~= nil then config.optim.headless = data.optim.headless end
                 if data.optim.korblox ~= nil then config.optim.korblox = data.optim.korblox end
                 if data.optim.noRender ~= nil then config.optim.noRender = data.optim.noRender end
-                if data.optim.fpsBoost ~= nil then config.optim.fpsBoost = data.optim.fpsBoost end
                 if data.optim.antiLag ~= nil then config.optim.antiLag = data.optim.antiLag end
             end
             if data.spam_keybind then config.spam_keybind = tostring(data.spam_keybind) end
             if data.spam_cps ~= nil then
                 local n = tonumber(data.spam_cps)
-                if n then config.spam_cps = math.clamp(math.floor(n) * 2, 120, 2000) end
+                if n then config.spam_cps = math.clamp(math.floor(n), 120, 2000) end
+            end
+            if data.spam_ver ~= nil then
+                local ver = tostring(data.spam_ver)
+                if ver == "true spam" or ver == "bursts" then config.spam_ver = ver end
             end
             if data.sword_changer ~= nil then config.sword_changer = data.sword_changer end
             if data.sword_name then config.sword_name = tostring(data.sword_name) end
+            if data.explosion_changer ~= nil then config.explosion_changer = data.explosion_changer end
+            if data.explosion_name then config.explosion_name = tostring(data.explosion_name) end
             if data.avatar_spoofer ~= nil then config.avatar_spoofer = data.avatar_spoofer end
             if data.avatar_id then config.avatar_id = tostring(data.avatar_id) end
+            if data.others_avatar_spoofer ~= nil then config.others_avatar_spoofer = data.others_avatar_spoofer end
+            if data.others_avatar_id then config.others_avatar_id = tostring(data.others_avatar_id) end
+            if data.username_spoofer ~= nil then config.username_spoofer = data.username_spoofer end
+            if data.username_spoof then config.username_spoof = tostring(data.username_spoof) end
+            if data.others_username_spoofer ~= nil then config.others_username_spoofer = data.others_username_spoofer end
+            if data.others_username_spoof then config.others_username_spoof = tostring(data.others_username_spoof) end
             if data.hat_spoofer ~= nil then config.hat_spoofer = data.hat_spoofer end
             if data.hat_accessory_id then config.hat_accessory_id = tostring(data.hat_accessory_id) end
             if data.winstreak_spoofer ~= nil then config.winstreak_spoofer = data.winstreak_spoofer end
@@ -621,22 +995,707 @@ pcall(function()
             if data.cooldown_protection ~= nil then config.cooldown_protection = data.cooldown_protection end
             if data.peptide_spam ~= nil then config.peptide_spam = data.peptide_spam end
             if data.peptide_keybind then config.peptide_keybind = tostring(data.peptide_keybind) end
+            if data.thunder_nocd ~= nil then config.thunder_nocd = data.thunder_nocd end
+            if data.dash_nocd ~= nil then config.dash_nocd = data.dash_nocd end
+            if data.super_jump_nocd ~= nil then config.super_jump_nocd = data.super_jump_nocd end
+            if data.immortality ~= nil then config.immortality = data.immortality end
+            if data.immortal_mode ~= nil then
+                local mode = tostring(data.immortal_mode)
+                if mode == "circle" or mode == "triangle" or mode == "true" then
+                    config.immortal_mode = mode
+                end
+            end
+            config.window_size = CfgPos.cleanVec2(data.window_size) or config.window_size
+            config.window_pos = CfgPos.cleanVec2(data.window_pos) or config.window_pos
+            for _, key in ipairs({
+                "hud_spam_pos", "hud_speed_pos", "hud_peptide_pos",
+                "hud_lagger_pos", "hud_ap_pos", "hud_mobile_pos",
+            }) do
+                config[key] = CfgPos.cleanUDim2(data[key]) or config[key]
+            end
         end
     end
 end)
 _loadingConfig = false
+SaveConfig(true)
+
+_G._417_setConfig = function(key, value)
+    if type(key) ~= "string" or config[key] == nil then return false end
+    config[key] = value
+    SaveConfig(true)
+    return true
+end
+
+do
+    local Thunder = {
+        module = nil,
+        original = nil,
+        token = 0,
+        enabled = false,
+    }
+    _G._417_thunderNoCD = Thunder
+
+    local function findThunderModule()
+        local shared = ReplicatedStorage:FindFirstChild("Shared")
+        local abilities = shared and shared:FindFirstChild("Abilities")
+        local mod = abilities and abilities:FindFirstChild("Thunder Dash")
+        if not mod then
+            local direct = ReplicatedStorage:FindFirstChild("Abilities")
+            mod = direct and direct:FindFirstChild("Thunder Dash")
+        end
+        if not mod then return nil end
+        local ok, required = pcall(require, mod)
+        if ok and type(required) == "table" then return required end
+        return nil
+    end
+
+    local function restoreThunder()
+        local module = Thunder.module
+        local original = Thunder.original
+        if module and original then
+            pcall(function()
+                module.cooldown = original.cooldown
+                module.cooldownReductionPerUpgrade = original.cooldownReductionPerUpgrade
+                module.canBeUsed = original.canBeUsed
+                module.localOwnerActivation = original.localOwnerActivation
+            end)
+        end
+        Thunder.module = nil
+        Thunder.original = nil
+    end
+
+    local function applyThunder()
+        local module = Thunder.module or findThunderModule()
+        if not module then return false end
+        Thunder.module = module
+        if not Thunder.original then
+            Thunder.original = {
+                cooldown = rawget(module, "cooldown"),
+                cooldownReductionPerUpgrade = rawget(module, "cooldownReductionPerUpgrade"),
+                canBeUsed = rawget(module, "canBeUsed"),
+                localOwnerActivation = rawget(module, "localOwnerActivation"),
+            }
+        end
+        local originalActivation = Thunder.original.localOwnerActivation
+        module.cooldown = 0
+        module.cooldownReductionPerUpgrade = 0
+        module.canBeUsed = function()
+            return true
+        end
+        if originalActivation then
+            module.localOwnerActivation = function(...)
+                module.cooldown = 0
+                return originalActivation(...)
+            end
+        end
+        return true
+    end
+
+    _G._417_setThunderNoCD = function(enabled)
+        Thunder.enabled = enabled and true or false
+        Thunder.token = Thunder.token + 1
+        if not Thunder.enabled then
+            restoreThunder()
+            return
+        end
+        local token = Thunder.token
+        task.spawn(function()
+            while token == Thunder.token and Thunder.enabled and not Thunder.module do
+                if applyThunder() then break end
+                task.wait(0.5)
+            end
+        end)
+    end
+
+    do
+        local AbilityNoCD = {
+            dash = { name = "Dash", enabled = false, module = nil, original = nil, token = 0 },
+            super_jump = { name = "Super Jump", enabled = false, module = nil, original = nil, token = 0 },
+            hotbarConn = nil,
+            nextHotbarCheck = 0,
+            nextModuleCheck = 0,
+        }
+        _G._417_abilityNoCD = AbilityNoCD
+        local abilityStates = {
+            AbilityNoCD.dash,
+            AbilityNoCD.super_jump,
+        }
+
+        local function findAbilityModule(name)
+            local shared = ReplicatedStorage:FindFirstChild("Shared")
+            local abilities = shared and shared:FindFirstChild("Abilities")
+            local mod = abilities and abilities:FindFirstChild(name)
+            if not mod then
+                local direct = ReplicatedStorage:FindFirstChild("Abilities")
+                mod = direct and direct:FindFirstChild(name)
+            end
+            if not mod then return nil end
+            local ok, required = pcall(require, mod)
+            if ok and type(required) == "table" then return required end
+            return nil
+        end
+
+        local function restoreAbility(state)
+            local module = state.module
+            local original = state.original
+            if module and original then
+                pcall(function()
+                    module.cooldown = original.cooldown
+                    module.cooldownReductionPerUpgrade = original.cooldownReductionPerUpgrade
+                end)
+            end
+            state.module = nil
+            state.original = nil
+        end
+
+        local function applyAbility(state)
+            local module = state.module or findAbilityModule(state.name)
+            if not module then return false end
+            state.module = module
+            if not state.original then
+                state.original = {
+                    cooldown = rawget(module, "cooldown"),
+                    cooldownReductionPerUpgrade = rawget(module, "cooldownReductionPerUpgrade"),
+                }
+            end
+            module.cooldown = 0
+            module.cooldownReductionPerUpgrade = 0
+            return true
+        end
+
+        local function anyNoCDEnabled()
+            for _, state in ipairs(abilityStates) do
+                if state.enabled then return true end
+            end
+            return false
+        end
+
+        local function equippedMatches(state)
+            if not state.enabled then return false end
+            if LocalPlayer:GetAttribute("CurrentlyEquippedAbility") == state.name then return true end
+            local char = LocalPlayer.Character
+            return char ~= nil and char:GetAttribute("Ability") == state.name
+        end
+
+        local function forceHotbarReady()
+            local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+            local hotbar = playerGui and playerGui:FindFirstChild("Hotbar")
+            local ability = hotbar and hotbar:FindFirstChild("Ability")
+            if not ability then return end
+            local equipped = false
+            for _, state in ipairs(abilityStates) do
+                if equippedMatches(state) then
+                    equipped = true
+                    break
+                end
+            end
+            if not equipped then return end
+            local red = ability:FindFirstChild("Red")
+            if red and red:IsA("GuiObject") and red.Visible then
+                red.Visible = false
+            end
+            local gradient = ability:FindFirstChild("UIGradient")
+            if gradient and gradient:IsA("UIGradient") and gradient.Offset.Y < 0.5 then
+                gradient.Offset = Vector2.new(gradient.Offset.X, 0.5)
+            end
+        end
+
+        local function refreshAbility(state)
+            if not state.enabled then return end
+            local module = findAbilityModule(state.name)
+            if not module then return end
+            if module ~= state.module then
+                state.module = nil
+                state.original = nil
+                applyAbility(state)
+                return
+            end
+            if rawget(module, "cooldown") ~= 0 then
+                module.cooldown = 0
+            end
+            if rawget(module, "cooldownReductionPerUpgrade") ~= 0 then
+                module.cooldownReductionPerUpgrade = 0
+            end
+        end
+
+        local function ensureHotbarWatcher()
+            if AbilityNoCD.hotbarConn then return end
+            AbilityNoCD.hotbarConn = RunService.Heartbeat:Connect(function()
+                if not anyNoCDEnabled() then return end
+                local now = os.clock()
+                if now >= AbilityNoCD.nextModuleCheck then
+                    AbilityNoCD.nextModuleCheck = now + 1
+                    for _, state in ipairs(abilityStates) do
+                        refreshAbility(state)
+                    end
+                end
+                if now < AbilityNoCD.nextHotbarCheck then return end
+                AbilityNoCD.nextHotbarCheck = now + 0.1
+                forceHotbarReady()
+            end)
+        end
+
+        local function stopHotbarWatcher()
+            if AbilityNoCD.hotbarConn then
+                AbilityNoCD.hotbarConn:Disconnect()
+                AbilityNoCD.hotbarConn = nil
+            end
+        end
+
+        local function setAbilityNoCD(state, enabled)
+            state.enabled = enabled and true or false
+            state.token = state.token + 1
+            if not state.enabled then
+                restoreAbility(state)
+                if not anyNoCDEnabled() then
+                    stopHotbarWatcher()
+                end
+                return
+            end
+            local token = state.token
+            if applyAbility(state) then
+                ensureHotbarWatcher()
+                return
+            end
+            task.spawn(function()
+                while state.enabled and state.token == token and not state.module do
+                    if applyAbility(state) then break end
+                    task.wait(0.5)
+                end
+                if state.enabled then
+                    ensureHotbarWatcher()
+                end
+            end)
+        end
+
+        _G._417_setDashNoCD = function(enabled)
+            setAbilityNoCD(AbilityNoCD.dash, enabled)
+        end
+        _G._417_setSuperJumpNoCD = function(enabled)
+            setAbilityNoCD(AbilityNoCD.super_jump, enabled)
+        end
+    end
+
+    pcall(function()
+        if _G._417_stopImmortality then _G._417_stopImmortality() end
+    end)
+
+    local Immortal = {
+        enabled = false,
+        conn = nil,
+        anchor = nil,
+        busy = false,
+        anchorReady = false,
+        cameraSubject = nil,
+        mode = config.immortal_mode or "circle",
+        parryUntil = 0,
+        parryWindow = 0.2,
+        lastParryCheck = 0,
+        syncUntil = 0,
+        nextSyncAt = 0,
+        realCF = nil,
+        realVel = nil,
+        pulses = 0,
+        lastOffset = nil,
+    }
+    _G._417_immortality = Immortal
+
+    local CircleState = {
+        Enabled = false,
+        hrp = nil,
+        desyncCF = nil,
+        desyncVel = nil,
+    }
+
+    local function getAnchor()
+        local anchor = Immortal.anchor
+        if anchor and anchor.Parent then return anchor end
+        anchor = workspace:FindFirstChild("Grimera_CamAnchor")
+        if not anchor then
+            anchor = Instance.new("Part")
+            anchor.Name = "Grimera_CamAnchor"
+            anchor.Size = Vector3.new(0.1, 0.1, 0.1)
+            anchor.Transparency = 1
+            anchor.CanCollide = false
+            anchor.CanQuery = false
+            anchor.CanTouch = false
+            anchor.Anchored = true
+            anchor.Massless = true
+            anchor.Parent = workspace
+        end
+        Immortal.anchor = anchor
+        return anchor
+    end
+
+    local function setSenderRate(value)
+        if type(setfflag) == "function" then
+            pcall(setfflag, "S2PhysicsSenderRate", value)
+        end
+    end
+
+    local function restoreCamera()
+        local cam = workspace.CurrentCamera
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if cam and Immortal.anchor and cam.CameraSubject == Immortal.anchor then
+            local subject = Immortal.cameraSubject
+            if subject == Immortal.anchor then subject = nil end
+            cam.CameraSubject = hum or subject
+        end
+        Immortal.cameraSubject = nil
+    end
+
+    local function clearAnchor()
+        restoreCamera()
+        if Immortal.anchor then
+            pcall(function() Immortal.anchor:Destroy() end)
+            Immortal.anchor = nil
+        end
+        Immortal.anchorReady = false
+    end
+
+    local function clearStaleAnchor()
+        local cam = workspace.CurrentCamera
+        local oldAnchor = workspace:FindFirstChild("Grimera_CamAnchor")
+        if oldAnchor then
+            if cam and cam.CameraSubject == oldAnchor then
+                local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                cam.CameraSubject = hum
+            end
+            pcall(function() oldAnchor:Destroy() end)
+        end
+        if Immortal.anchor and (not Immortal.anchor.Parent or Immortal.anchor == oldAnchor) then
+            Immortal.anchor = nil
+        end
+        Immortal.anchorReady = false
+    end
+
+    local function updateAnchor(targetCF, cam)
+        local anchor = getAnchor()
+        if Immortal.anchorReady then
+            anchor.CFrame = anchor.CFrame:Lerp(targetCF, 0.3)
+        else
+            anchor.CFrame = targetCF
+            Immortal.anchorReady = true
+        end
+        if cam.CameraSubject ~= anchor then
+            if Immortal.cameraSubject == nil and cam.CameraSubject ~= anchor then
+                Immortal.cameraSubject = cam.CameraSubject
+            end
+            cam.CameraSubject = anchor
+        end
+        return anchor
+    end
+
+    local function circleTick(hrp, cam)
+        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.01, 0)
+        CircleState.hrp = hrp
+        CircleState.desyncCF = hrp.CFrame
+        CircleState.desyncVel = hrp.AssemblyLinearVelocity
+        updateAnchor(CircleState.desyncCF, cam)
+        local realCF = CircleState.desyncCF
+        local realVel = CircleState.desyncVel
+        local rotAngle = tick() * math.pi * 2 * 145 / 5
+        local offset = Vector3.new(math.cos(rotAngle) * 20, 0, math.sin(rotAngle) * 20)
+        hrp.CFrame = realCF + offset
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        Immortal.pulses += 1
+        Immortal.lastOffset = offset
+        task.spawn(function()
+            RunService.RenderStepped:Wait()
+            if hrp and hrp.Parent then
+                hrp.CFrame = realCF
+                hrp.AssemblyLinearVelocity = realVel
+            end
+        end)
+    end
+
+    local function triangleTick(hrp, cam)
+        if Immortal.busy then return end
+        updateAnchor(hrp.CFrame, cam)
+        Immortal.busy = true
+        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.01, 0)
+        local look = hrp.CFrame.LookVector
+        local right = hrp.CFrame.RightVector
+        local spot = math.floor(tick() * 95) % 3
+        local triangle, velocity
+        if spot == 0 then
+            triangle = (-right * 14) + (look * 7)
+            velocity = -right * 350
+        elseif spot == 1 then
+            triangle = (right * 14) + (look * 7)
+            velocity = right * 350
+        else
+            triangle = -look * 14
+            velocity = -look * 350
+        end
+        local oldCF = hrp.CFrame
+        local oldVel = hrp.AssemblyLinearVelocity
+        hrp.CFrame = oldCF * CFrame.new(triangle)
+        hrp.AssemblyLinearVelocity = velocity
+        Immortal.pulses += 1
+        Immortal.lastOffset = triangle
+        task.spawn(function()
+            RunService.RenderStepped:Wait()
+            if hrp and hrp.Parent then
+                hrp.CFrame = oldCF
+                hrp.AssemblyLinearVelocity = oldVel
+            end
+            Immortal.busy = false
+        end)
+    end
+
+    local function trueTick(hrp, cam)
+        if Immortal.busy then return end
+        updateAnchor(hrp.CFrame, cam)
+        Immortal.busy = true
+        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.01, 0)
+        local now = os.clock()
+        local round = now * math.pi * 2 * 145 / 5
+        local height = (math.floor(now * 135) % 2 == 0) and -8 or 35
+        local radius = 25
+        local offset = Vector3.new(math.cos(round) * radius, height, math.sin(round) * radius)
+        local oldCF = hrp.CFrame
+        local oldVel = hrp.AssemblyLinearVelocity
+        hrp.CFrame = oldCF + offset
+        hrp.AssemblyLinearVelocity = Vector3.new(
+            math.sin(round) * 250,
+            (height == 35) and 280 or -280,
+            math.cos(round) * 250
+        )
+        Immortal.pulses += 1
+        Immortal.lastOffset = offset
+        task.spawn(function()
+            RunService.RenderStepped:Wait()
+            if hrp and hrp.Parent then
+                hrp.CFrame = oldCF
+                hrp.AssemblyLinearVelocity = oldVel
+            end
+            Immortal.busy = false
+        end)
+    end
+
+    local function realBallNear(origin, radius)
+        local function scan(folder)
+            if not folder or not folder.Parent then return false end
+            for _, ball in ipairs(folder:GetChildren()) do
+                if ball:GetAttribute("realBall") and (ball.Position - origin).Magnitude <= radius then
+                    return true
+                end
+            end
+            return false
+        end
+        if scan(BallsFolder) then return true end
+        return scan(cachedTrainingBalls)
+    end
+
+    local function parryableNear(origin, radius)
+        local function scan(folder)
+            if not folder or not folder.Parent then return false end
+            for _, ball in ipairs(folder:GetChildren()) do
+                if ball:GetAttribute("realBall") and (ball.Position - origin).Magnitude <= radius then
+                    if not ball:FindFirstChild("AeroDynamicSlashVFX") then
+                        local curved = false
+                        pcall(function()
+                            if BallHelper and BallHelper.ball_curved then
+                                curved = BallHelper.ball_curved(ball)
+                            end
+                        end)
+                        if not curved then return true end
+                    end
+                end
+            end
+            return false
+        end
+        if scan(BallsFolder) then return true end
+        return scan(cachedTrainingBalls)
+    end
+
+    local function openParryWindow()
+        if not Immortal.enabled then return end
+        local now = os.clock()
+        if now - Immortal.lastParryCheck < 0.05 then return end
+        Immortal.lastParryCheck = now
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local realCF = Immortal.realCF or hrp.CFrame
+        if not parryableNear(realCF.Position, 35) then return end
+        if now < Immortal.parryUntil then return end
+        Immortal.parryUntil = now + Immortal.parryWindow
+        Immortal.syncUntil = 0
+        setSenderRate("15")
+        hrp.CFrame = realCF
+        if Immortal.realVel then hrp.AssemblyLinearVelocity = Immortal.realVel end
+        local cam = workspace.CurrentCamera
+        if cam then updateAnchor(realCF, cam) end
+    end
+    _G._417_parryWindow = openParryWindow
+
+    local function immortalTick()
+        if not Immortal.enabled then
+            CircleState.Enabled = false
+            return
+        end
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local cam = workspace.CurrentCamera
+        if not hrp or not hum or hum.Health <= 0 or not cam then
+            CircleState.Enabled = false
+            return
+        end
+        if not is_player_alive_and_in_alive() then
+            CircleState.Enabled = false
+            return
+        end
+
+        local now = os.clock()
+        Immortal.realCF = hrp.CFrame
+        Immortal.realVel = hrp.AssemblyLinearVelocity
+        if now < Immortal.syncUntil and realBallNear(hrp.Position, 22) then
+            Immortal.syncUntil = 0
+        end
+        if now < Immortal.parryUntil or now < Immortal.syncUntil then
+            CircleState.Enabled = false
+            setSenderRate("15")
+            updateAnchor(hrp.CFrame, cam)
+            return
+        end
+
+        if now >= Immortal.nextSyncAt then
+            Immortal.nextSyncAt = now + 1.5
+            if not realBallNear(hrp.Position, 30) then
+                Immortal.syncUntil = now + 0.1
+                CircleState.Enabled = false
+                setSenderRate("15")
+                updateAnchor(hrp.CFrame, cam)
+                return
+            end
+        end
+
+        setSenderRate("15")
+        setSenderRate("1333335")
+        local mode = Immortal.mode
+        if mode == "circle" then
+            CircleState.Enabled = true
+            circleTick(hrp, cam)
+        elseif mode == "triangle" then
+            CircleState.Enabled = false
+            triangleTick(hrp, cam)
+        else
+            CircleState.Enabled = false
+            trueTick(hrp, cam)
+        end
+    end
+
+    _G._417_startImmortality = function()
+        if Immortal.enabled then return end
+        Immortal.enabled = true
+        Immortal.busy = false
+        Immortal.anchorReady = false
+        Immortal.parryUntil = 0
+        Immortal.syncUntil = 0
+        Immortal.nextSyncAt = 0
+        Immortal.pulses = 0
+        clearStaleAnchor()
+        getAnchor()
+        if not Immortal.conn then
+            Immortal.conn = GrimeraTrack(RunService.Heartbeat:Connect(immortalTick))
+        end
+    end
+
+    _G._417_stopImmortality = function()
+        if not Immortal.enabled and not Immortal.conn then return end
+        Immortal.enabled = false
+        Immortal.busy = false
+        Immortal.parryUntil = 0
+        Immortal.syncUntil = 0
+        CircleState.Enabled = false
+        CircleState.hrp = nil
+        CircleState.desyncCF = nil
+        if Immortal.conn then
+            pcall(function() Immortal.conn:Disconnect() end)
+            Immortal.conn = nil
+        end
+        clearAnchor()
+        setSenderRate("15")
+    end
+
+    _G._417_setImmortalMode = function(mode)
+        mode = tostring(mode or "")
+        if mode ~= "circle" and mode ~= "triangle" and mode ~= "true" then
+            mode = "circle"
+        end
+        Immortal.mode = mode
+        Immortal.anchorReady = false
+        Immortal.parryUntil = 0
+        Immortal.syncUntil = 0
+        Immortal.nextSyncAt = 0
+        CircleState.Enabled = false
+        CircleState.hrp = nil
+        CircleState.desyncCF = nil
+    end
+
+    GrimeraTrack(RunService.PreSimulation:Connect(function()
+        if Immortal.enabled and spamActive then openParryWindow() end
+    end))
+
+    pcall(function()
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        local parrySuccess = remotes and remotes:FindFirstChild("ParrySuccess")
+        if parrySuccess then
+            GrimeraTrack(parrySuccess.OnClientEvent:Connect(function()
+                if Immortal.enabled and os.clock() < Immortal.parryUntil then
+                    Immortal.parryUntil = os.clock() + 0.05
+                end
+            end))
+        end
+    end)
+
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function()
+        Immortal.busy = false
+        Immortal.anchorReady = false
+        Immortal.parryUntil = 0
+        Immortal.syncUntil = 0
+        Immortal.nextSyncAt = 0
+        Immortal.realCF = nil
+        Immortal.realVel = nil
+        CircleState.Enabled = false
+        CircleState.hrp = nil
+        CircleState.desyncCF = nil
+        clearAnchor()
+    end))
+
+    clearStaleAnchor()
+    setSenderRate("15")
+
+    if config.thunder_nocd then
+        _G._417_setThunderNoCD(true)
+    end
+    if config.dash_nocd then
+        _G._417_setDashNoCD(true)
+    end
+    if config.super_jump_nocd then
+        _G._417_setSuperJumpNoCD(true)
+    end
+    if config.immortality then
+        _G._417_startImmortality()
+    end
+end
 
 VANTA_BG = Color3.fromRGB(8, 8, 8)
 VANTA_CARD = Color3.fromRGB(26, 26, 26)
 local VANTA_ELEM = Color3.fromRGB(38, 38, 38)
 local VANTA_ACTIVE = Color3.fromRGB(62, 16, 18)
 PURE_WHITE = Color3.fromRGB(255, 255, 255)
-local MUTED_WHITE = Color3.fromRGB(185, 185, 185)
+MUTED_WHITE = Color3.fromRGB(185, 185, 185)
 RED_GLOW = Color3.fromRGB(255, 40, 40)
 RED_SOFT = Color3.fromRGB(148, 22, 26)
 local RED_BORDER = Color3.fromRGB(88, 88, 88)
 
 local AnimatedGradients = {}
+local vantaAnimAccum = 0
+local VANTA_ANIM_STEP = 1 / 30
 
 ApplyVantaShimmer = function(guiObject, rotationSpeed)
     local grad = Instance.new("UIGradient")
@@ -648,19 +1707,25 @@ ApplyVantaShimmer = function(guiObject, rotationSpeed)
         ColorSequenceKeypoint.new(1.00, Color3.fromRGB(5, 5, 6)),
     })
     grad.Parent = guiObject
-    AnimatedGradients[#AnimatedGradients + 1] = { grad = grad, speed = rotationSpeed or 45 }
+    AnimatedGradients[#AnimatedGradients + 1] = { grad = grad, obj = guiObject, speed = rotationSpeed or 45 }
     return grad
 end
 
-
 StepVisualAnimations = function(dt)
-    local step = math.min(dt, 0.05)
+    if #AnimatedGradients == 0 then return end
+    vantaAnimAccum += math.min(dt, 0.1)
+    if vantaAnimAccum < VANTA_ANIM_STEP then return end
+    local step = vantaAnimAccum
+    vantaAnimAccum = 0
 
     for i = #AnimatedGradients, 1, -1 do
         local item = AnimatedGradients[i]
         local g = item.grad
         if g and g.Parent then
-            g.Rotation = (g.Rotation + item.speed * step) % 360
+            local obj = item.obj
+            if obj == nil or (obj.Parent ~= nil and obj.Visible) then
+                g.Rotation = (g.Rotation + item.speed * step) % 360
+            end
         else
             table.remove(AnimatedGradients, i)
         end
@@ -678,10 +1743,10 @@ pcall(function()
 end)
 
 cachedTrainingBalls = workspace:FindFirstChild("TrainingBalls")
-VMaxTrack(workspace.ChildAdded:Connect(function(child)
+GrimeraTrack(workspace.ChildAdded:Connect(function(child)
     if child.Name == "TrainingBalls" then cachedTrainingBalls = child end
 end))
-VMaxTrack(workspace.ChildRemoved:Connect(function(child)
+GrimeraTrack(workspace.ChildRemoved:Connect(function(child)
     if child == cachedTrainingBalls then cachedTrainingBalls = workspace:FindFirstChild("TrainingBalls") end
 end))
 
@@ -736,211 +1801,15 @@ hasBallAnywhere = function()
     return false
 end
 
-local KeySystemPassed = false
-do
-    local KeyTouch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-    local KeyGui = Instance.new("ScreenGui")
-    KeyGui.Name = "VMax_KeySystem"
-    KeyGui.ResetOnSpawn = false
-    KeyGui.IgnoreGuiInset = true
-    KeyGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-    KeyGui.DisplayOrder = 2000
-    local cg = game:FindFirstChild("CoreGui")
-    if cg then pcall(function() KeyGui.Parent = cg end) end
-    if not KeyGui.Parent then KeyGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+GrimeraDiag = { shown = false, buildBroken = false }
 
-    local Bg = Instance.new("Frame")
-    Bg.Size = UDim2.new(1, 0, 1, 0)
-    Bg.BackgroundColor3 = VANTA_BG
-    Bg.BackgroundTransparency = 0.12
-    Bg.BorderSizePixel = 0
-    Bg.Parent = KeyGui
-
-    local Box = Instance.new("Frame")
-    Box.AnchorPoint = Vector2.new(0.5, 0.5)
-    Box.Size = UDim2.new(0.9, 0, 0, KeyTouch and 230 or 210)
-    Box.Position = UDim2.fromScale(0.5, KeyTouch and 0.32 or 0.5)
-    Box.BackgroundColor3 = VANTA_CARD
-    Box.BorderSizePixel = 0
-    Box.Parent = Bg
-    Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 0)
-    local boxConstraint = Instance.new("UISizeConstraint")
-    boxConstraint.MinSize = Vector2.new(260, 180)
-    boxConstraint.MaxSize = Vector2.new(360, KeyTouch and 230 or 210)
-    boxConstraint.Parent = Box
-    ApplyVantaShimmer(Box, 40)
-
-    local Title = Instance.new("TextLabel")
-    Title.Size = UDim2.new(0.84, 0, 0, 36)
-    Title.Position = UDim2.new(0.08, 0, 0.06, 0)
-    Title.BackgroundTransparency = 1
-    Title.Text = "Yarazen V Hybrid Evo"
-    Title.TextXAlignment = Enum.TextXAlignment.Center
-    Title.TextColor3 = PURE_WHITE
-    Title.Font = Enum.Font.ArialBold
-    Title.TextSize = 16
-    Title.Parent = Box
-
-    local actualPassword = ""
-    local isUpdatingMask = false
-
-    local TextBox = Instance.new("TextBox")
-    TextBox.Size = UDim2.new(0.84, 0, 0, KeyTouch and 46 or 42)
-    TextBox.Position = UDim2.new(0.08, 0, 0.35, 0)
-    TextBox.BackgroundColor3 = VANTA_ELEM
-    TextBox.BorderSizePixel = 0
-    TextBox.ClearTextOnFocus = false
-    TextBox.PlaceholderText = "Enter Password..."
-    TextBox.Text = ""
-    TextBox.TextColor3 = PURE_WHITE
-    TextBox.PlaceholderColor3 = MUTED_WHITE
-    TextBox.Font = Enum.Font.ArialBold
-    TextBox.TextSize = KeyTouch and 17 or 15
-    TextBox.Parent = Box
-    Instance.new("UICorner", TextBox).CornerRadius = UDim.new(0, 0)
-
-    VMaxTrack(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
-        if isUpdatingMask then return end
-        isUpdatingMask = true
-        local current = TextBox.Text
-        local bulletCount = 0
-        for _ in utf8.graphemes(current) do
-            bulletCount += 1
-        end
-        local prevCount = utf8.len(actualPassword) or 0
-        if current == "" then
-            actualPassword = ""
-        elseif bulletCount > prevCount then
-            local addedStart = utf8.offset(current, prevCount + 1)
-            local addedText = addedStart and string.sub(current, addedStart) or ""
-            addedText = addedText:gsub("•", "")
-            actualPassword = actualPassword .. addedText
-        elseif bulletCount < prevCount then
-            local cutIdx = utf8.offset(current, bulletCount + 1)
-            actualPassword = cutIdx and string.sub(actualPassword, 1, cutIdx - 1) or ""
-        end
-        TextBox.Text = string.rep("•", utf8.len(actualPassword) or 0)
-        isUpdatingMask = false
-    end))
-
-    local SubmitBtn = Instance.new("TextButton")
-    SubmitBtn.Size = UDim2.new(0.84, 0, 0, KeyTouch and 46 or 42)
-    SubmitBtn.Position = UDim2.new(0.08, 0, 0.67, 0)
-    SubmitBtn.BackgroundColor3 = RED_SOFT
-    SubmitBtn.BorderSizePixel = 0
-    SubmitBtn.Text = "Verify"
-    SubmitBtn.TextColor3 = PURE_WHITE
-    SubmitBtn.Font = Enum.Font.ArialBold
-    SubmitBtn.TextSize = KeyTouch and 16 or 14
-    SubmitBtn.AutoButtonColor = false
-    SubmitBtn.Parent = Box
-    Instance.new("UICorner", SubmitBtn).CornerRadius = UDim.new(0, 0)
-    ApplyVantaShimmer(SubmitBtn, 70)
-
-    local function ShowUnlockedScreen()
-        for _, child in ipairs(Box:GetChildren()) do
-            if not child:IsA("UIGradient") and not child:IsA("UICorner") and not child:IsA("UISizeConstraint") then
-                child:Destroy()
-            end
-        end
-
-        boxConstraint.MaxSize = Vector2.new(390, 190)
-        Box.Size = UDim2.new(0.92, 0, 0, 190)
-        Box.Position = UDim2.fromScale(0.5, 0.5)
-        Box.BackgroundColor3 = VANTA_BG
-
-        local unlockedLabel = Instance.new("TextLabel")
-        unlockedLabel.Size = UDim2.new(1, -24, 0, 36)
-        unlockedLabel.Position = UDim2.new(0, 12, 0.34, 0)
-        unlockedLabel.BackgroundTransparency = 1
-        unlockedLabel.Text = "Yarazen V Hybrid Evo Active."
-        unlockedLabel.TextColor3 = PURE_WHITE
-        unlockedLabel.Font = Enum.Font.ArialBold
-        unlockedLabel.TextSize = 15
-        unlockedLabel.TextScaled = true
-        unlockedLabel.TextTransparency = 1
-        unlockedLabel.Parent = Box
-        local ulConstraint = Instance.new("UITextSizeConstraint")
-        ulConstraint.MaxTextSize = 15
-        ulConstraint.MinTextSize = 11
-        ulConstraint.Parent = unlockedLabel
-
-        local barBg = Instance.new("Frame")
-        barBg.Size = UDim2.new(0.80, 0, 0, 4)
-        barBg.Position = UDim2.new(0.10, 0, 0.72, 0)
-        barBg.BackgroundColor3 = VANTA_ELEM
-        barBg.BorderSizePixel = 0
-        barBg.Parent = Box
-        Instance.new("UICorner", barBg).CornerRadius = UDim.new(0, 0)
-
-        local barFill = Instance.new("Frame")
-        barFill.Size = UDim2.new(0, 0, 1, 0)
-        barFill.BackgroundColor3 = RED_GLOW
-        barFill.BorderSizePixel = 0
-        barFill.Parent = barBg
-        Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 0)
-
-        TweenService:Create(unlockedLabel, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
-        TweenService:Create(barFill, TweenInfo.new(1.05, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 1, 0) }):Play()
-
-        task.wait(1.2)
-        TweenService:Create(Bg, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-        task.wait(0.27)
-        KeyGui:Destroy()
-        KeySystemPassed = true
-    end
-
-    local keyStepConn = VMaxTrack(RunService.Heartbeat:Connect(function(dt)
-        if KeyGui and KeyGui.Parent then
-            StepVisualAnimations(dt)
-        end
-    end))
-
-    local verified = false
-    local connection
-    local enterConn
-    local function TryVerify()
-        if verified then return end
-        if actualPassword == "vmaxe" then
-            verified = true
-            if connection then connection:Disconnect() end
-            if enterConn then enterConn:Disconnect() end
-            task.spawn(ShowUnlockedScreen)
-        else
-            actualPassword = ""
-            isUpdatingMask = true
-            TextBox.Text = ""
-            TextBox.PlaceholderText = "Incorrect Password!"
-            isUpdatingMask = false
-            local origPos = Box.Position
-            for _ = 1, 3 do
-                Box.Position = origPos + UDim2.fromOffset(-6, 0)
-                task.wait(0.03)
-                Box.Position = origPos + UDim2.fromOffset(6, 0)
-                task.wait(0.03)
-            end
-            Box.Position = origPos
-        end
-    end
-
-    connection = VMaxTrack(SubmitBtn.MouseButton1Click:Connect(TryVerify))
-    enterConn = VMaxTrack(TextBox.FocusLost:Connect(function(enterPressed)
-        if enterPressed then TryVerify() end
-    end))
-
-    repeat task.wait(0.05) until KeySystemPassed
-    if keyStepConn then keyStepConn:Disconnect() end
-end
-
-VMaxDiag = { shown = false, buildBroken = false }
-
-function VMaxDiag.fatal(message)
-    warn("[V-Max] " .. tostring(message))
-    if VMaxDiag.shown then return end
-    VMaxDiag.shown = true
+function GrimeraDiag.fatal(message)
+    warn("[grimera] " .. tostring(message))
+    if GrimeraDiag.shown then return end
+    GrimeraDiag.shown = true
     pcall(function()
         local gui = Instance.new("ScreenGui")
-        gui.Name = "VMax_Error"
+        gui.Name = "Grimera_Error"
         gui.ResetOnSpawn = false
         gui.IgnoreGuiInset = true
         gui.DisplayOrder = 5000
@@ -981,7 +1850,7 @@ function VMaxDiag.fatal(message)
         title.TextColor3 = PURE_WHITE
         title.TextXAlignment = Enum.TextXAlignment.Left
         title.LayoutOrder = 1
-        title.Text = "Yarazen V Hybrid Evo - load error"
+        title.Text = "grimera - load error"
         title.Parent = frame
 
         local body = Instance.new("TextLabel")
@@ -999,7 +1868,7 @@ function VMaxDiag.fatal(message)
     end)
 end
 
-local function VMaxLoadIris()
+local function GrimeraLoadIris()
     local IRIS_VERSION = "v2.5.1"
     local IRIS_MODULES = {
         "Types", "PubTypes", "WidgetTypes", "config", "Internal", "API", "init",
@@ -1019,7 +1888,7 @@ local function VMaxLoadIris()
         error("this executor has no loadstring, which Iris needs", 0)
     end
 
-    print("[V-Max] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
+    print("[grimera] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
 
     local sources = {}
     local remaining = #IRIS_MODULES
@@ -1059,7 +1928,7 @@ local function VMaxLoadIris()
     if #missing > 0 then
         error("could not download Iris from any mirror (" .. table.concat(missing, ", ") .. ")", 0)
     end
-    print("[V-Max] Iris downloaded, compiling")
+    print("[grimera] Iris downloaded, compiling")
 
     local function ResolvePath(fromPath, chain)
         local dir = fromPath:match("^(.*)/[^/]+$") or ""
@@ -1079,7 +1948,7 @@ local function VMaxLoadIris()
 
     local cache = {}
 
-    local function VMaxReplaceAll(text, needle, replacement)
+    local function GrimeraReplaceAll(text, needle, replacement)
         local parts = {}
         local pos = 1
         while true do
@@ -1095,13 +1964,13 @@ local function VMaxLoadIris()
         return table.concat(parts)
     end
 
-    local function VMaxPatchTouch(source, varName)
+    local function GrimeraPatchTouch(source, varName)
         local pattern = varName .. ".UserInputType == Enum.UserInputType.MouseButton1"
-        return VMaxReplaceAll(source, pattern,
+        return GrimeraReplaceAll(source, pattern,
             "(" .. pattern .. " or " .. varName .. ".UserInputType == Enum.UserInputType.Touch)")
     end
 
-    local function VMaxPatchTouchMouse(source)
+    local function GrimeraPatchTouchMouse(source)
         local marker = "function widgets.getMouseLocation()"
         local startIdx = source:find(marker, 1, true)
         if not startIdx then
@@ -1113,35 +1982,35 @@ local function VMaxLoadIris()
         end
         local replacement = table.concat({
             "function widgets.getMouseLocation()",
-            "        if widgets.VMaxTouchPosition then",
-            "            return widgets.VMaxTouchPosition - widgets.MouseOffset",
+            "        if widgets.GrimeraTouchPosition then",
+            "            return widgets.GrimeraTouchPosition - widgets.MouseOffset",
             "        end",
             "        return widgets.UserInputService:GetMouseLocation() - widgets.MouseOffset",
             "    end",
             "",
-            "    widgets.VMaxTouchPosition = nil",
-            "    widgets.VMaxTouchActive = false",
+            "    widgets.GrimeraTouchPosition = nil",
+            "    widgets.GrimeraTouchActive = false",
             "    widgets.UserInputService.InputBegan:Connect(function(input)",
             "        if input.UserInputType == Enum.UserInputType.Touch then",
-            "            widgets.VMaxTouchActive = true",
-            "            widgets.VMaxTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
-            "        elseif (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseMovement) and not widgets.VMaxTouchActive then",
-            "            widgets.VMaxTouchPosition = nil",
+            "            widgets.GrimeraTouchActive = true",
+            "            widgets.GrimeraTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
+            "        elseif (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseMovement) and not widgets.GrimeraTouchActive then",
+            "            widgets.GrimeraTouchPosition = nil",
             "        end",
             "    end)",
             "    widgets.UserInputService.InputChanged:Connect(function(input)",
             "        if input.UserInputType == Enum.UserInputType.Touch then",
-            "            widgets.VMaxTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
-            "        elseif input.UserInputType == Enum.UserInputType.MouseMovement and not widgets.VMaxTouchActive then",
-            "            widgets.VMaxTouchPosition = nil",
+            "            widgets.GrimeraTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
+            "        elseif input.UserInputType == Enum.UserInputType.MouseMovement and not widgets.GrimeraTouchActive then",
+            "            widgets.GrimeraTouchPosition = nil",
             "        end",
             "    end)",
             "    widgets.UserInputService.InputEnded:Connect(function(input)",
             "        if input.UserInputType == Enum.UserInputType.Touch then",
-            "            widgets.VMaxTouchActive = false",
-            "            widgets.VMaxTouchPosition = nil",
-            "        elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not widgets.VMaxTouchActive then",
-            "            widgets.VMaxTouchPosition = nil",
+            "            widgets.GrimeraTouchActive = false",
+            "            widgets.GrimeraTouchPosition = nil",
+            "        elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not widgets.GrimeraTouchActive then",
+            "            widgets.GrimeraTouchPosition = nil",
             "        end",
             "    end)",
         }, "\n")
@@ -1152,13 +2021,13 @@ local function VMaxLoadIris()
             local downMarker = "local position = Vector2.new(x, y) - widgets.MouseOffset"
             local downIdx = source:find(downMarker, downStart, true)
             if downIdx then
-                source = source:sub(1, downIdx - 1) .. downMarker .. "\n            widgets.VMaxTouchPosition = Vector2.new(x, y)" .. source:sub(downIdx + #downMarker)
+                source = source:sub(1, downIdx - 1) .. downMarker .. "\n            widgets.GrimeraTouchPosition = Vector2.new(x, y)" .. source:sub(downIdx + #downMarker)
             end
         end
         return source
     end
 
-    local function VMaxPatchSliderTouch(source)
+    local function GrimeraPatchSliderTouch(source)
         local target = table.concat({
             "        widgets.registerEvent(\"InputChanged\", function()",
             "            if not Iris._started then",
@@ -1170,7 +2039,7 @@ local function VMaxLoadIris()
         local replacement = table.concat({
             "        widgets.registerEvent(\"InputChanged\", function(inputObject)",
             "            if inputObject and inputObject.UserInputType == Enum.UserInputType.Touch then",
-            "                widgets.VMaxTouchPosition = Vector2.new(inputObject.Position.X, inputObject.Position.Y)",
+            "                widgets.GrimeraTouchPosition = Vector2.new(inputObject.Position.X, inputObject.Position.Y)",
             "            end",
             "            if not Iris._started then",
             "                return",
@@ -1178,10 +2047,10 @@ local function VMaxLoadIris()
             "            updateActiveSlider()",
             "        end)",
         }, "\n")
-        return VMaxReplaceAll(source, target, replacement)
+        return GrimeraReplaceAll(source, target, replacement)
     end
 
-    local function VMaxPatchWindowBounds(source)
+    local function GrimeraPatchWindowBounds(source)
         local marker = "local function fitPositionToWindowBounds("
         local startIdx = source:find(marker, 1, true)
         if not startIdx then
@@ -1229,40 +2098,40 @@ local function VMaxLoadIris()
             source = "return function() return function() end end"
         end
         if not source then
-            error("V-Max: missing Iris module " .. tostring(path), 0)
+            error("grimera: missing Iris module " .. tostring(path), 0)
         end
 
         if modulePath == "widgets/init" then
-            local ok, patched = pcall(VMaxPatchTouch, source, "input")
+            local ok, patched = pcall(GrimeraPatchTouch, source, "input")
             if ok and type(patched) == "string" then
                 source = patched
             end
-            local ok2, sharp = pcall(VMaxReplaceAll, source,
+            local ok2, sharp = pcall(GrimeraReplaceAll, source,
                 "UICornerInstance.CornerRadius = UDim.new(PxRounding and 0 or 1, PxRounding or 0)",
                 "UICornerInstance.CornerRadius = UDim.new(0, PxRounding or 0)")
             if ok2 and type(sharp) == "string" then
                 source = sharp
             end
-            local okMouse, mousePatched = pcall(VMaxPatchTouchMouse, source)
+            local okMouse, mousePatched = pcall(GrimeraPatchTouchMouse, source)
             if okMouse and type(mousePatched) == "string" then
                 source = mousePatched
             end
         elseif modulePath == "widgets/Input" then
-            local ok, patched = pcall(VMaxPatchTouch, source, "inputObject")
+            local ok, patched = pcall(GrimeraPatchTouch, source, "inputObject")
             if ok and type(patched) == "string" then
                 source = patched
             end
-            local okSlider, sliderPatched = pcall(VMaxPatchSliderTouch, source)
+            local okSlider, sliderPatched = pcall(GrimeraPatchSliderTouch, source)
             if okSlider and type(sliderPatched) == "string" then
                 source = sliderPatched
             end
         elseif modulePath == "widgets/Window" then
-            local ok, patched = pcall(VMaxPatchWindowBounds, source)
+            local ok, patched = pcall(GrimeraPatchWindowBounds, source)
             if ok and type(patched) == "string" then
                 source = patched
             end
         elseif modulePath == "Internal" then
-            local ok, patched = pcall(VMaxReplaceAll, source,
+            local ok, patched = pcall(GrimeraReplaceAll, source,
                 "UICorner(SelectionImageObject, 2)",
                 "UICorner(SelectionImageObject, 0)")
             if ok and type(patched) == "string" then
@@ -1271,16 +2140,16 @@ local function VMaxLoadIris()
         end
 
         source = source:gsub("require%s*%(%s*script([%w_%.]*)%s*%)", function(chain)
-            return "__vmaxRequire(" .. string.format("%q", ResolvePath(modulePath, chain)) .. ")"
+            return "__grimeraRequire(" .. string.format("%q", ResolvePath(modulePath, chain)) .. ")"
         end)
 
-        local chunk, compileError = loadstring("return function(__vmaxRequire)\n" .. source .. "\nend", "Iris/" .. path)
+        local chunk, compileError = loadstring("return function(__grimeraRequire)\n" .. source .. "\nend", "Iris/" .. path)
         if not chunk then
-            error("V-Max: Iris compile error (" .. path .. "): " .. tostring(compileError), 0)
+            error("grimera: Iris compile error (" .. path .. "): " .. tostring(compileError), 0)
         end
         local loader = chunk()
         if type(loader) ~= "function" then
-            error("V-Max: Iris module did not compile to a function (" .. path .. ")", 0)
+            error("grimera: Iris module did not compile to a function (" .. path .. ")", 0)
         end
         local result = loader(IrisRequire)
         cache[path] = result
@@ -1292,13 +2161,13 @@ local function VMaxLoadIris()
     if not ok then
         error("Iris failed to load: " .. tostring(IrisLib), 0)
     end
-    print("[V-Max] Iris ready")
+    print("[grimera] Iris ready")
     return IrisLib
 end
 
-irisOk, Iris = pcall(VMaxLoadIris)
+irisOk, Iris = pcall(GrimeraLoadIris)
 if not irisOk then
-    VMaxDiag.fatal("Iris could not be loaded.\n\n" .. tostring(Iris))
+    GrimeraDiag.fatal("Iris could not be loaded.\n\n" .. tostring(Iris))
     return
 end
 
@@ -1322,21 +2191,96 @@ do
     if not irisParent then
         irisParent = LocalPlayer:WaitForChild("PlayerGui")
     end
+    local rootsBefore = {}
+    for _, child in ipairs(irisParent:GetChildren()) do
+        if child.Name == "Iris_Root" then
+            rootsBefore[child] = true
+        end
+    end
     local initOk, initErr = pcall(Iris.Init, irisParent, nil, true)
     if not initOk then
-        VMaxDiag.fatal("Iris.Init failed for parent " .. tostring(irisParent) .. ":\n" .. tostring(initErr))
+        GrimeraDiag.fatal("Iris.Init failed for parent " .. tostring(irisParent) .. ":\n" .. tostring(initErr))
         return
     end
-    print("[V-Max] Iris initialised in " .. tostring(irisParent))
+    local uiRoot = nil
+    for _, child in ipairs(irisParent:GetChildren()) do
+        if child.Name == "Iris_Root" and not rootsBefore[child] then
+            uiRoot = child
+        end
+    end
+    if not uiRoot then
+        for _, child in ipairs(irisParent:GetChildren()) do
+            if child.Name == "Iris_Root" then
+                uiRoot = child
+            end
+        end
+    end
+    local function tagOwnedRoot(root)
+        if root then
+            root:SetAttribute("GrimeraOwner", _configGen)
+            _G._417_uiRoot = root
+        end
+    end
+    tagOwnedRoot(uiRoot)
+    local irisInternal = Iris.Internal
+    if irisInternal then
+        _G._417_irisInternal = irisInternal
+    end
+    if irisInternal and type(irisInternal._generateRootInstance) == "function"
+        and not irisInternal.__grimeraRootTagged then
+        irisInternal.__grimeraRootTagged = true
+        local originalGenerateRoot = irisInternal._generateRootInstance
+        irisInternal._generateRootInstance = function(...)
+            originalGenerateRoot(...)
+            tagOwnedRoot(irisInternal._rootInstance)
+        end
+    end
+    if irisInternal then
+        pcall(GrimeraStopIrisCycles, irisInternal)
+    end
+    GrimeraSweepStaleUi(_configGen)
+    GrimeraWatchStrayUi(_configGen)
+    for _, delay in ipairs({ 1, 4, 10 }) do
+        task.delay(delay, function()
+            if _G._417_gen == _configGen then
+                GrimeraSweepStaleUi(_configGen)
+            end
+        end)
+    end
+    print("[grimera] Iris initialised in " .. tostring(irisParent))
 end
 
 _G._417_shutdown = function()
     pcall(function()
+        local cleanups = _G._417_cleanups
+        _G._417_cleanups = {}
+        if type(cleanups) == "table" then
+            for _, fn in ipairs(cleanups) do
+                pcall(fn)
+            end
+        end
+    end)
+    pcall(function()
         Iris.Shutdown()
     end)
     pcall(function()
+        if DisableUsernameSpoofer then DisableUsernameSpoofer() end
+    end)
+    pcall(function()
+        if _G._417_stopImmortality then _G._417_stopImmortality() end
+    end)
+    pcall(function()
+        if _G._417_setThunderNoCD then _G._417_setThunderNoCD(false) end
+    end)
+    pcall(function()
+        if _G._417_setDashNoCD then _G._417_setDashNoCD(false) end
+    end)
+    pcall(function()
+        if _G._417_setSuperJumpNoCD then _G._417_setSuperJumpNoCD(false) end
+    end)
+    pcall(function()
         for _, d in ipairs(workspace:GetDescendants()) do
-            if d.Name == "VMax_AbilityESP" then
+            if d.Name == "Grimera_AbilityESP" then
                 d:Destroy()
             end
         end
@@ -1434,12 +2378,12 @@ local themeOk, themeErr = pcall(Iris.UpdateGlobalConfig, {
     ScreenInsets = Enum.ScreenInsets.None,
 })
 if not themeOk then
-    VMaxDiag.fatal("Iris theme error:\n" .. tostring(themeErr))
+    GrimeraDiag.fatal("Iris theme error:\n" .. tostring(themeErr))
 end
 
-VMaxIsTouch = UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or (workspace.CurrentCamera ~= nil and workspace.CurrentCamera.ViewportSize.X < 1024))
+GrimeraIsTouch = UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or (workspace.CurrentCamera ~= nil and workspace.CurrentCamera.ViewportSize.X < 1024))
 
-if VMaxIsTouch then
+if GrimeraIsTouch then
     pcall(Iris.UpdateGlobalConfig, {
         TextSize = 14,
         FramePadding = Vector2.new(7, 5),
@@ -1453,14 +2397,15 @@ if VMaxIsTouch then
     })
 end
 
-local VMaxToastGui
-local VMaxToastOrder = 0
+local GrimeraToastGui
+local GrimeraToastOrder = 0
 
 Notify = function(title, content, duration)
     pcall(function()
-        if not VMaxToastGui or not VMaxToastGui.Parent then
+        if not GrimeraToastGui or not GrimeraToastGui.Parent then
             local gui = Instance.new("ScreenGui")
-            gui.Name = "VMax_Notifications"
+            gui.Name = "Grimera_Notifications"
+            gui:SetAttribute("GrimeraGen", _configGen)
             gui.ResetOnSpawn = false
             gui.IgnoreGuiInset = true
             gui.DisplayOrder = 1000
@@ -1484,7 +2429,7 @@ Notify = function(title, content, duration)
 
             local parent = game:FindFirstChild("CoreGui")
             if parent then
-                local stale = parent:FindFirstChild("VMax_Notifications")
+                local stale = parent:FindFirstChild("Grimera_Notifications")
                 if stale then
                     stale:Destroy()
                 end
@@ -1495,16 +2440,16 @@ Notify = function(title, content, duration)
             end
             if not gui.Parent then
                 local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-                local stale = playerGui:FindFirstChild("VMax_Notifications")
+                local stale = playerGui:FindFirstChild("Grimera_Notifications")
                 if stale then
                     stale:Destroy()
                 end
                 gui.Parent = playerGui
             end
-            VMaxToastGui = gui
+            GrimeraToastGui = gui
         end
 
-        local holder = VMaxToastGui:FindFirstChild("Holder")
+        local holder = GrimeraToastGui:FindFirstChild("Holder")
         if not holder then
             return
         end
@@ -1521,7 +2466,7 @@ Notify = function(title, content, duration)
             end
         end
 
-        VMaxToastOrder += 1
+        GrimeraToastOrder += 1
         local card = Instance.new("CanvasGroup")
         card.Size = UDim2.new(1, 0, 0, 0)
         card.AutomaticSize = Enum.AutomaticSize.Y
@@ -1529,7 +2474,7 @@ Notify = function(title, content, duration)
         card.BackgroundTransparency = 0.03
         card.BorderSizePixel = 0
         card.GroupTransparency = 1
-        card.LayoutOrder = VMaxToastOrder
+        card.LayoutOrder = GrimeraToastOrder
         card.Parent = holder
 
         local corner = Instance.new("UICorner")
@@ -1562,7 +2507,7 @@ Notify = function(title, content, duration)
         titleLabel.TextSize = 13
         titleLabel.TextColor3 = PURE_WHITE
         titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.Text = tostring(title or "Yarazen V Hybrid Evo")
+        titleLabel.Text = tostring(title or "privgrimera")
         titleLabel.LayoutOrder = 1
         titleLabel.Parent = card
 
@@ -1591,280 +2536,287 @@ Notify = function(title, content, duration)
     end)
 end
 
-VMaxApplyIrisBackground = nil
+GrimeraApplyIrisBackground = nil
 do
-    local BG_IMAGE_NAME = "vmax_bg.jpg"
+	local BG_IMAGE_NAME = "privgrimera_bg.jpg"
 
-    local function VMaxBase64Decode(data)
-        local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        local lookup = {}
-        for i = 1, 64 do
-            lookup[alphabet:sub(i, i)] = i - 1
-        end
+	local GrimeraBase64Lookup = {}
+	do
+		local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+		for i = 1, 64 do
+			GrimeraBase64Lookup[string.byte(alphabet, i)] = i - 1
+		end
+	end
 
-        local out = {}
-        local buffer, bits = 0, 0
-        for i = 1, #data do
-            local ch = data:sub(i, i)
-            if ch == "=" then
-                break
-            end
-            local value = lookup[ch]
-            if value then
-                buffer = buffer * 64 + value
-                bits += 6
-                if bits >= 8 then
-                    bits -= 8
-                    local power = 2 ^ bits
-                    out[#out + 1] = string.char(math.floor(buffer / power) % 256)
-                    buffer = buffer % power
-                end
-            end
-        end
-        return table.concat(out)
-    end
+	local function GrimeraBase64Decode(data)
+		local length = #data
+		local out = table.create((length * 3) // 4)
+		local buffer, bits = 0, 0
+		for i = 1, length do
+			local byte = string.byte(data, i)
+			if byte == 61 then
+				break
+			end
+			local value = GrimeraBase64Lookup[byte]
+			if value then
+				buffer = buffer * 64 + value
+				bits += 6
+				if bits >= 8 then
+					bits -= 8
+					local power = 2 ^ bits
+					out[#out + 1] = string.char(math.floor(buffer / power) % 256)
+					buffer = buffer % power
+				end
+			end
+		end
+		return table.concat(out)
+	end
 
-    -- VMAX_BG_DATA_START
-    local VMaxBgBase64 = table.concat({
-        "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",
-    })
-    -- VMAX_BG_DATA_END
+	local GrimeraBgBase64 = table.concat({
+		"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",
+		"q9PJ28HX+bpuv8eOn6ZevDp4f01/XeHw6eH/2Q==",
+	})
 
-    local VMaxBgAsset = nil
-    local VMaxBgApplied = false
-    local VMaxFrameStyled = false
-    local VMaxBgWaitStart = os.clock()
+	local GrimeraBgAsset = nil
+	local GrimeraBgApplied = false
+	local GrimeraFrameStyled = false
+	local GrimeraBgWaitStart = os.clock()
 
-    local function VMaxLoadBackground()
-        local ok, asset = pcall(function()
-            if not (writefile and getcustomasset) then
-                return nil
-            end
-            local needsWrite = true
-            if isfile and isfile(BG_IMAGE_NAME) then
-                local sizeOk, size = pcall(function()
-                    return #readfile(BG_IMAGE_NAME)
-                end)
-                needsWrite = not (sizeOk and type(size) == "number" and size > 1024)
-            end
-            if needsWrite then
-                writefile(BG_IMAGE_NAME, VMaxBase64Decode(VMaxBgBase64))
-            end
-            return getcustomasset(BG_IMAGE_NAME)
-        end)
-        if ok and type(asset) == "string" and asset ~= "" then
-            return asset
-        end
-        return nil
-    end
+	local function GrimeraLoadBackground()
+		local ok, asset = pcall(function()
+			if _G._417_writeRestore then _G._417_writeRestore() end
+			if not (writefile and getcustomasset) then
+				return nil
+			end
+			local decoded = GrimeraBase64Decode(GrimeraBgBase64)
+			local needsWrite = true
+			if isfile and isfile(BG_IMAGE_NAME) then
+				local sizeOk, size = pcall(function()
+					return #readfile(BG_IMAGE_NAME)
+				end)
+				needsWrite = not (sizeOk and type(size) == "number" and size == #decoded)
+			end
+			if needsWrite then
+				writefile(BG_IMAGE_NAME, decoded)
+			end
+			return getcustomasset(BG_IMAGE_NAME)
+		end)
+		if ok and type(asset) == "string" and asset ~= "" then
+			return asset
+		end
+		return nil
+	end
 
-    task.spawn(function()
-        local asset = VMaxLoadBackground()
-        if asset then
-            VMaxBgAsset = asset
-        end
-    end)
+	task.spawn(function()
+		local asset = GrimeraLoadBackground()
+		if asset then
+			GrimeraBgAsset = asset
+		end
+	end)
 
-    VMaxApplyIrisBackground = function(windowWidget)
-        if VMaxBgApplied and VMaxFrameStyled then
-            return
-        end
-        local gui = windowWidget and windowWidget.Instance
-        if not gui then
-            return
-        end
-        local button = gui:FindFirstChild("WindowButton")
-        if not button then
-            return
-        end
+	GrimeraApplyIrisBackground = function(windowWidget)
+		if GrimeraBgApplied and GrimeraFrameStyled then
+			return
+		end
+		local gui = windowWidget and windowWidget.Instance
+		if not gui then
+			return
+		end
+		local button = gui:FindFirstChild("WindowButton")
+		if not button then
+			return
+		end
 
-        local content = button:FindFirstChild("Content")
-        local titleBar = content and content:FindFirstChild("TitleBar")
-        local container = content and content:FindFirstChild("WindowContainer")
+		local content = button:FindFirstChild("Content")
+		local titleBar = content and content:FindFirstChild("TitleBar")
+		local container = content and content:FindFirstChild("WindowContainer")
 
-        if not VMaxFrameStyled then
-            VMaxFrameStyled = true
-            pcall(function()
-                if content then
-                    local accent = Instance.new("Frame")
-                    accent.Name = "VMaxTitleAccent"
-                    accent.Size = UDim2.new(1, 0, 0, 2)
-                    accent.Position = UDim2.new(0, 0, 0, 0)
-                    accent.BackgroundColor3 = RED_GLOW
-                    accent.BorderSizePixel = 0
-                    accent.ZIndex = 60
-                    accent.Parent = content
+		if not GrimeraFrameStyled then
+			GrimeraFrameStyled = true
+			pcall(function()
+				if content then
+					local accent = Instance.new("Frame")
+					accent.Name = "GrimeraTitleAccent"
+					accent.Size = UDim2.new(1, 0, 0, 2)
+					accent.Position = UDim2.new(0, 0, 0, 0)
+					accent.BackgroundColor3 = RED_GLOW
+					accent.BorderSizePixel = 0
+					accent.ZIndex = 60
+					accent.Parent = content
 
-                    local rule = Instance.new("Frame")
-                    rule.Name = "VMaxTitleRule"
-                    rule.AnchorPoint = Vector2.new(0, 1)
-                    rule.Size = UDim2.new(1, 0, 0, 1)
-                    rule.Position = UDim2.new(0, 0, 1, 0)
-                    rule.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-                    rule.BorderSizePixel = 0
-                    rule.ZIndex = 60
-                    rule.Parent = content
-                end
-            end)
-        end
+					local rule = Instance.new("Frame")
+					rule.Name = "GrimeraTitleRule"
+					rule.AnchorPoint = Vector2.new(0, 1)
+					rule.Size = UDim2.new(1, 0, 0, 1)
+					rule.Position = UDim2.new(0, 0, 1, 0)
+					rule.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+					rule.BorderSizePixel = 0
+					rule.ZIndex = 60
+					rule.Parent = content
+				end
+			end)
+		end
 
-        if VMaxBgApplied then
-            return
-        end
+		if GrimeraBgApplied then
+			return
+		end
 
-        if not VMaxBgAsset then
-            -- no custom asset support / decode failed: restore a solid window background
-            if os.clock() - VMaxBgWaitStart > 8 then
-                if container then
-                    container.BackgroundTransparency = 0.06
-                end
-                VMaxBgApplied = true
-            end
-            return
-        end
+		if not GrimeraBgAsset then
+			if os.clock() - GrimeraBgWaitStart > 8 then
+				if container then
+					container.BackgroundTransparency = 0.06
+				end
+				GrimeraBgApplied = true
+			end
+			return
+		end
 
-        VMaxBgApplied = true
-        _G._417_window = gui
+		GrimeraBgApplied = true
+		_G._417_window = gui
 
-        pcall(function()
-            local windowCorner = Instance.new("UICorner")
-            windowCorner.CornerRadius = UDim.new(0, 0)
-            windowCorner.Parent = button
+		pcall(function()
+			local windowCorner = Instance.new("UICorner")
+			windowCorner.CornerRadius = UDim.new(0, 0)
+			windowCorner.Parent = button
 
-            if titleBar then
-                local titleCorner = Instance.new("UICorner")
-                titleCorner.CornerRadius = UDim.new(0, 0)
-                titleCorner.Parent = titleBar
-            end
+			if titleBar then
+				local titleCorner = Instance.new("UICorner")
+				titleCorner.CornerRadius = UDim.new(0, 0)
+				titleCorner.Parent = titleBar
+			end
 
-            if container then
-                container.BackgroundTransparency = 1
-            end
+			if container then
+				container.BackgroundTransparency = 1
+			end
 
-            local img = Instance.new("ImageLabel")
-            img.Name = "VMaxBgImage"
-            img.Size = UDim2.fromScale(1, 1)
-            img.BackgroundTransparency = 1
-            img.BorderSizePixel = 0
-            img.Image = VMaxBgAsset
-            img.ImageTransparency = 0
-            img.ScaleType = Enum.ScaleType.Stretch
-            img.ZIndex = 0
-            img.Active = false
-            img.Parent = button
+			local img = Instance.new("ImageLabel")
+			img.Name = "GrimeraBgImage"
+			img.Size = UDim2.fromScale(1, 1)
+			img.BackgroundTransparency = 1
+			img.BorderSizePixel = 0
+			img.Image = GrimeraBgAsset
+			img.ImageTransparency = 0
+			img.ScaleType = Enum.ScaleType.Stretch
+			img.ZIndex = 0
+			img.Active = false
+			img.Parent = button
 
-            local imgCorner = Instance.new("UICorner")
-            imgCorner.CornerRadius = UDim.new(0, 0)
-            imgCorner.Parent = img
-
-            local tint = Instance.new("Frame")
-            tint.Name = "VMaxBgTint"
-            tint.Size = UDim2.fromScale(1, 1)
-            tint.BackgroundColor3 = VANTA_BG
-            tint.BackgroundTransparency = 0.45
-            tint.BorderSizePixel = 0
-            tint.ZIndex = 0
-            tint.Parent = img
-
-            local tintCorner = Instance.new("UICorner")
-            tintCorner.CornerRadius = UDim.new(0, 0)
-            tintCorner.Parent = tint
-        end)
-    end
+			local imgCorner = Instance.new("UICorner")
+			imgCorner.CornerRadius = UDim.new(0, 0)
+			imgCorner.Parent = img
+		end)
+	end
 end
 end
 
-local BuildVMaxUI
-VMaxTrack(Iris:Connect(function()
-    if VMaxDiag.buildBroken or not BuildVMaxUI then
+local BuildGrimeraUI
+GrimeraTrack(Iris:Connect(function()
+    if GrimeraDiag.buildBroken or not BuildGrimeraUI then
         return
     end
-    local ok, err = pcall(BuildVMaxUI)
+    local ok, err = pcall(BuildGrimeraUI)
     if not ok then
-        VMaxDiag.buildBroken = true
-        VMaxDiag.fatal("UI build error:\n" .. tostring(err))
+        GrimeraDiag.buildBroken = true
+        GrimeraDiag.fatal("UI build error:\n" .. tostring(err))
     end
 end))
 
--- ==== sword + cosmetics (scoped: keeps the main chunk under Luau's 200-local limit) ====
-local ParryLocked, ParryCooldownActive, ParryProcessing, EnableSwordChanger, DisableSwordChanger, HatSpoofer, ApplyHatAccessory, EnableHatSpoofer, DisableHatSpoofer, UpdateWinstreakDisplay, EnableWinstreakSpoofer, DisableWinstreakSpoofer, UpdateKorbloxHeadless, StartNoRender, StopNoRender, ApplyFPSBoost, AntiLagTick, MakeDraggable, MainFrame, SetButtonActive, StatusBtn, StatusLabel, spamActive, SpamAcc, realSpamTimestamps, cpsHead, liveMeasuredCPS, ToggleSpam, StatsFrame, StatsLabel, ballStats, GetBallSpeed, SpeedFrame, SpeedLabel, TogglePeptideFromKeybind, Connections, BallHelper, CurrentTarget, Ball_Zoomies_Cache, Tracked_Ball, Real_Ball_Position, linear_predict, Snapshot, clashJitterTimer, nextClashJitterInterval, origRightShoulderC0, jitterActiveOffset, IsInClash
+local ParryLocked, ParryCooldownActive, ParryProcessing, EnableSwordChanger, DisableSwordChanger, EnableExplosionChanger, DisableExplosionChanger, HatSpoofer, ApplyHatAccessory, EnableHatSpoofer, DisableHatSpoofer, UpdateWinstreakDisplay, EnableWinstreakSpoofer, DisableWinstreakSpoofer, UpdateKorbloxHeadless, StartNoRender, StopNoRender, AntiLagTick, MakeDraggable, MainFrame, SetButtonActive, StatusBtn, StatusLabel, spamActive, SpamAcc, ToggleSpam, TriggerSpamAnimation, ballStats, GetBallSpeed, SpeedFrame, SpeedLabel, TogglePeptideFromKeybind, Connections, BallHelper, CurrentTarget, Ball_Zoomies_Cache, Tracked_Ball, Real_Ball_Position, linear_predict, Snapshot, IsInClash, BallSpeedRows, BallSpeedPeaks, UpdateBallSpeedHUD
 do
 local SwordAPI = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SwordAPI")
 local Achaotic_SwordAPI = SwordAPI
@@ -1904,6 +2856,19 @@ local function StopAnimation(animationtrack)
     animationtrack:Stop(StopFadeTime)
 end
 
+local function RegisterAnimTrack(track)
+    if not track then return end
+    _G._417_animTracks = _G._417_animTracks or {}
+    local tracks = _G._417_animTracks
+    for _, existing in ipairs(tracks) do
+        if existing == track then return end
+    end
+    tracks[#tracks + 1] = track
+    while #tracks > 8 do
+        table.remove(tracks, 1)
+    end
+end
+
 local function PlayGrabAnimation(animationtrack)
     local timesParried = ReplionDATA and ReplionDATA:Get("timesParried") or 0
     local IsVaild = (timesParried and timesParried >= 0 and timesParried <= 4) and true or false
@@ -1934,13 +2899,20 @@ local function GetParryAnimation(swordName)
         end)
         if ok and type(animations) == "table" then
             for _, anim in pairs(animations) do
-                if typeof(anim) == "Instance" then animation = anim break end
+                if typeof(anim) == "Instance" then
+                    animation = anim
+                    break
+                end
             end
         end
     end
     if not animation then
-        local defaultCollection = SwordAPI.Collection.Default
-        animation = defaultCollection and (defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab"))
+        local apiModule = ReplicatedStorage.Shared:FindFirstChild("SwordAPI")
+        local collection = apiModule and apiModule:FindFirstChild("Collection")
+        local defaultCollection = collection and collection:FindFirstChild("Default")
+        if defaultCollection then
+            animation = defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab")
+        end
     end
     AnimationFixService.Cache[cacheKey] = animation
     return animation
@@ -1978,14 +2950,11 @@ do
         local attemptAt = os.clock()
         cd.lastAttemptAt = attemptAt
         cd.pendingToken = cd.pendingToken + 1
-        local token = cd.pendingToken
-        task.delay(0.75, function()
+        task.delay(0.25, function()
             local current = _G._417_cdGuard
-            if current.pendingToken ~= token then return end
             local success = _G._417_parrySuccessAt
-            if not success or success < attemptAt then
-                current.failedAt = os.clock()
-            end
+            if success and success >= attemptAt then return end
+            current.failedAt = os.clock()
         end)
     end
 end
@@ -1997,17 +2966,17 @@ local function PlayParry_Animation()
     if not humanoid or humanoid.Health <= 0 then return end
     local animator = humanoid:FindFirstChildOfClass("Animator") or humanoid:FindFirstChild("Animator")
     if not animator then return end
-    local currentSword = nil
-    if config.sword_changer and config.sword_name ~= "" then
-        currentSword = config.sword_name
-    else
-        local character = LocalPlayer.Character
-        if not character then return end
-        currentSword = character:GetAttribute("CurrentlyEquippedSword")
-    end
+    local character = LocalPlayer.Character
+    if not character then return end
+    local currentSword = character:GetAttribute("CurrentlyEquippedSword")
     local animation = GetParryAnimation(currentSword)
     if not animation then
-        animation = SwordAPI.Collection.Default:FindFirstChild("GrabParry")
+        local apiModule = ReplicatedStorage.Shared:FindFirstChild("SwordAPI")
+        local collection = apiModule and apiModule:FindFirstChild("Collection")
+        local defaultCollection = collection and collection:FindFirstChild("Default")
+        if defaultCollection then
+            animation = defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab")
+        end
         if not animation then return end
     end
     if AnimationController then
@@ -2015,11 +2984,17 @@ local function PlayParry_Animation()
             if track:GetAttribute("SuccessParry") then pcall(StopAnimation, track) end
         end
         local ok, GrabParry = pcall(function() return AnimationController:LoadAnimation(animator, animation, true) end)
-        if ok and GrabParry then PlayGrabAnimation(GrabParry) end
+        if ok and GrabParry then
+            RegisterAnimTrack(GrabParry)
+            PlayGrabAnimation(GrabParry)
+        end
     else
-        local track = animator:LoadAnimation(animation)
-        track.Priority = Enum.AnimationPriority.Action4
-        track:Play(0, 1, 1)
+        local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
+        if ok and track then
+            track.Priority = Enum.AnimationPriority.Action4
+            RegisterAnimTrack(track)
+            track:Play(0, 1, 1)
+        end
     end
 end
 
@@ -2038,16 +3013,33 @@ local function SpamParry_Animation()
     end)
 end
 
+local lastAnimTime = 0
+local ANIM_INTERVAL = 0.03
+
+TriggerSpamAnimation = function(scale)
+	if isInLobby() and not hasBallAnywhere() then return end
+	if config.animfix then
+		local now = os.clock()
+		local interval = ANIM_INTERVAL / math.clamp(scale or 1, 0.2, 1)
+		if now - lastAnimTime >= interval then
+			lastAnimTime = now
+			SpamParry_Animation()
+		end
+	end
+end
+
 pcall(function()
     local m1StopRemote = ReplicatedStorage.Remotes:FindFirstChild("M1Stop")
     if m1StopRemote then
-        VMaxTrack(m1StopRemote.Event:Connect(function(value) ParryM1Stop = value end))
+        GrimeraTrack(m1StopRemote.Event:Connect(function(value) ParryM1Stop = value end))
     end
 end)
 
 pcall(function()
-    VMaxTrack(ReplicatedStorage.Remotes.ParrySuccess.OnClientEvent:Connect(function()
+    GrimeraTrack(ReplicatedStorage.Remotes.ParrySuccess.OnClientEvent:Connect(function()
         _G._417_parrySuccessAt = os.clock()
+        _G._417_lastParrySuccessBall = _G._417_lastParryBall
+        _G._417_lastParrySuccessAt = _G._417_parrySuccessAt
         local cd = _G._417_cdGuard
         if cd then
             cd.failedAt = 0
@@ -2087,6 +3079,7 @@ do
         cd.parryingLast = character:GetAttribute("Parrying")
         cd.parryConn = character:GetAttributeChangedSignal("Parrying"):Connect(function()
             local value = character:GetAttribute("Parrying")
+            if value == true and _G._417_parryWindow then _G._417_parryWindow() end
             local state = _G._417_cdGuard
             if not state then return end
             if state.parryingLast == true and value == false then
@@ -2101,7 +3094,7 @@ do
         end)
     end
     HookParryCooldownTracker(LocalPlayer.Character)
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(HookParryCooldownTracker))
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(HookParryCooldownTracker))
 end
 
 local Skin_State = {
@@ -2187,6 +3180,7 @@ local function Skin_Set_Sword()
     end)
 
     Skin_State.ApplyingSword = false
+    _G._417_swordSpoofed = Skin_State.SwordModel
 
     local expected = Skin_State.SwordAnimations ~= "" and Skin_State.SwordAnimations or Skin_State.SwordModel
     task.delay(0.7, function()
@@ -2266,7 +3260,7 @@ local function Skin_Hook_Remotes()
                         end
                         Skin_State.HookedFuncs[OurFunc] = true
                         local Entry = { Orig = Connection, OrigFn = Func, WrapFn = OurFunc }
-                        Entry.Wrap = VMaxTrack(Remote.OnClientEvent:Connect(OurFunc))
+                        Entry.Wrap = GrimeraTrack(Remote.OnClientEvent:Connect(OurFunc))
                         Skin_State.Installed[RemoteName] = Skin_State.Installed[RemoteName] or {}
                         table.insert(Skin_State.Installed[RemoteName], Entry)
                     end
@@ -2283,7 +3277,7 @@ local function BindSkinCharacterWatchers()
     end
     local char = LocalPlayer.Character
     if char then
-        Skin_State.ConnEquipAttr = VMaxTrack(char:GetAttributeChangedSignal("CurrentlyEquippedSword"):Connect(function()
+        Skin_State.ConnEquipAttr = GrimeraTrack(char:GetAttributeChangedSignal("CurrentlyEquippedSword"):Connect(function()
             if not Skin_State.Enabled or Skin_State.ApplyingSword or Skin_State.SwordModel == "" then return end
             local cur = char:GetAttribute("CurrentlyEquippedSword")
             if cur ~= Skin_State.SwordModel then
@@ -2336,7 +3330,7 @@ local function Skin_Initialize()
     BindSkinCharacterWatchers()
 
     if not Skin_State.ConnCharAdded then
-        Skin_State.ConnCharAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+        Skin_State.ConnCharAdded = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function()
             task.wait(0.6)
             BindSkinCharacterWatchers()
             if Skin_State.Enabled and Skin_State.SwordModel ~= "" then
@@ -2345,6 +3339,37 @@ local function Skin_Initialize()
             end
         end))
     end
+end
+
+local function Skin_Uninstall()
+    Skin_State.Enabled = false
+    if Skin_State.ConnEquipAttr then
+        pcall(function() Skin_State.ConnEquipAttr:Disconnect() end)
+        Skin_State.ConnEquipAttr = nil
+    end
+    if Skin_State.ConnCharAdded then
+        pcall(function() Skin_State.ConnCharAdded:Disconnect() end)
+        Skin_State.ConnCharAdded = nil
+    end
+    for _, Entries in pairs(Skin_State.Installed) do
+        for _, Entry in ipairs(Entries) do
+            pcall(function()
+                if Entry.Wrap then Entry.Wrap:Disconnect() end
+            end)
+            pcall(function()
+                if Entry.Orig then Entry.Orig:Enable() end
+            end)
+            Skin_State.HookedFuncs[Entry.OrigFn] = nil
+            Skin_State.HookedFuncs[Entry.WrapFn] = nil
+        end
+    end
+    Skin_State.Installed = {}
+    Skin_State.HookedFuncs = {}
+    Skin_State.Initialized = false
+    Skin_State.Controller = nil
+    Skin_State.SwordModel = ""
+    Skin_State.SwordAnimations = ""
+    Skin_State.SwordFX = ""
 end
 
 local function Sync_Skin_Changer(enabled, swordName)
@@ -2377,14 +3402,70 @@ local SwordChanger = {
     originalSword = nil,
 }
 
+local function GetEquippedSwordName()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    local ok, models = pcall(function()
+        return char:QueryDescendants(">Model[$_equippedSword]")
+    end)
+    if ok and type(models) == "table" then
+        for _, model in ipairs(models) do
+            if model and type(model.Name) == "string" and model.Name ~= "" then
+                return model.Name
+            end
+        end
+    end
+    local attr = char:GetAttribute("CurrentlyEquippedSword")
+    if type(attr) == "string" and attr ~= "" then
+        return attr
+    end
+    local controller = Skin_State.Controller
+    local current = controller and controller.CharacterSword
+    if type(current) == "string" and current ~= "" then
+        return current
+    end
+    return nil
+end
+
+local function GetOriginalSwordName()
+    local spoofed = _G._417_swordSpoofed
+    local equipped = GetEquippedSwordName()
+    if type(equipped) == "string" and equipped ~= "" and equipped ~= spoofed then
+        return equipped
+    end
+    local cached = _G._417_swordOriginal
+    if type(cached) == "string" and cached ~= "" and cached ~= spoofed then
+        return cached
+    end
+    return nil
+end
+
 EnableSwordChanger = function(name)
     if type(name) ~= "string" or name == "" then return end
     if SwordChanger.enabled and SwordChanger.swordName == name then return end
     if not SwordChanger.enabled then
-        local char = LocalPlayer.Character
-        if char then
-            SwordChanger.originalSword = char:GetAttribute("CurrentlyEquippedSword")
+        local original = GetOriginalSwordName()
+        if not original then
+            SwordChanger.swordName = name
+            task.spawn(function()
+                for _ = 1, 40 do
+                    task.wait(0.25)
+                    if SwordChanger.enabled or SwordChanger.swordName ~= name then return end
+                    local retryOriginal = GetOriginalSwordName()
+                    if retryOriginal then
+                        SwordChanger.originalSword = retryOriginal
+                        _G._417_swordOriginal = retryOriginal
+                        SwordChanger.enabled = true
+                        Sync_Skin_Changer(true, name)
+                        return
+                    end
+                end
+                if SwordChanger.swordName == name then SwordChanger.swordName = "" end
+            end)
+            return
         end
+        SwordChanger.originalSword = original
+        _G._417_swordOriginal = original
     end
     SwordChanger.enabled = true
     SwordChanger.swordName = name
@@ -2397,27 +3478,167 @@ end
 
 DisableSwordChanger = function()
     local wasEnabled = SwordChanger.enabled
-    local restore = SwordChanger.originalSword
+    local restore = SwordChanger.originalSword or _G._417_swordOriginal
+    if type(restore) ~= "string" or restore == "" then restore = nil end
+    local hadPending = restore ~= nil
     SwordChanger.enabled = false
     Sync_Skin_Changer(false, nil)
-    if wasEnabled and restore and restore ~= "" and LocalPlayer.Character then
+    if (wasEnabled or hadPending) and restore and restore ~= "" then
         local char = LocalPlayer.Character
-        Skin_State.ApplyingSword = true
-        pcall(function()
-            if Achaotic_SwordInstances and type(Achaotic_SwordInstances.EquipSwordTo) == "function" then
-                Achaotic_SwordInstances:EquipSwordTo(char, restore)
-            end
-            char:SetAttribute("CurrentlyEquippedSword", restore)
-            local rem = ReplicatedStorage.Remotes:FindFirstChild("FireSwordInfo")
-            if rem and rem:IsA("RemoteEvent") then
-                rem:FireServer(restore)
-            end
-        end)
-        Skin_State.ApplyingSword = false
+        if char then
+            Skin_State.ApplyingSword = true
+            pcall(function()
+                if Achaotic_SwordInstances and type(Achaotic_SwordInstances.EquipSwordTo) == "function" then
+                    Achaotic_SwordInstances:EquipSwordTo(char, restore)
+                end
+                char:SetAttribute("CurrentlyEquippedSword", restore)
+                local rem = ReplicatedStorage.Remotes:FindFirstChild("FireSwordInfo")
+                if rem and rem:IsA("RemoteEvent") then
+                    rem:FireServer(restore)
+                end
+                _G._417_swordOriginal = nil
+                _G._417_swordSpoofed = nil
+            end)
+            Skin_State.ApplyingSword = false
+        else
+            _G._417_swordOriginal = restore
+        end
+    else
+        _G._417_swordOriginal = nil
+        _G._417_swordSpoofed = nil
     end
     SwordChanger.swordName = ""
     SwordChanger.originalSword = nil
+    Skin_Uninstall()
 end
+
+_G._417_disableSwordChanger = DisableSwordChanger
+_G._417_enableSwordChanger = EnableSwordChanger
+RegisterCleanup(DisableSwordChanger)
+
+local ExplosionChanger = {
+    enabled = false,
+    name = "",
+    module = nil,
+    original = nil,
+    hook = nil,
+    prefetchTried = {},
+}
+
+local function Explosion_GetModule()
+    if ExplosionChanger.module then return ExplosionChanger.module end
+    local ok, mod = pcall(function()
+        local old = (getthreadidentity and getthreadidentity()) or 2
+        if setthreadidentity then pcall(setthreadidentity, 2) end
+        local m = require(ReplicatedStorage.Controllers.VFXController)
+        if setthreadidentity then pcall(setthreadidentity, old) end
+        return m
+    end)
+    if ok and type(mod) == "table" and type(mod.PlayExplosion) == "function" then
+        ExplosionChanger.module = mod
+        return mod
+    end
+    return nil
+end
+
+local function Explosion_IsLocal(a, k)
+    local char = LocalPlayer.Character
+    if a ~= nil then
+        return a == LocalPlayer or a == char
+    end
+    return k ~= nil and k == char
+end
+
+local function Explosion_InstallHook()
+    local mod = Explosion_GetModule()
+    if not mod then return false end
+    if ExplosionChanger.original then return true end
+    ExplosionChanger.original = mod.PlayExplosion
+    ExplosionChanger.hook = function(l, K, p, E, k, a, d, ...)
+        local original = ExplosionChanger.original
+        if not original then return end
+        local chosen = ExplosionChanger.name
+        if ExplosionChanger.enabled and chosen ~= "" and chosen ~= K and Explosion_IsLocal(a, k) then
+            return original(l, chosen, p, E, k, a, d, ...)
+        end
+        return original(l, K, p, E, k, a, d, ...)
+    end
+    mod.PlayExplosion = ExplosionChanger.hook
+    return true
+end
+
+local function Explosion_ResolveName(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+    local list = {}
+    local misc = ReplicatedStorage:FindFirstChild("Misc")
+    local data = misc and misc:FindFirstChild("DataExplosions")
+    if data then
+        for _, child in ipairs(data:GetChildren()) do
+            list[#list + 1] = child.Name
+        end
+    end
+    if #list == 0 then return raw end
+    local lower = raw:lower()
+    for _, name in ipairs(list) do
+        if name:lower() == lower then return name end
+    end
+    for _, name in ipairs(list) do
+        if name:lower():find(lower, 1, true) then return name end
+    end
+    return nil
+end
+
+local function Explosion_Prefetch(name)
+    if name == "" or ExplosionChanger.prefetchTried[name] then return end
+    ExplosionChanger.prefetchTried[name] = true
+    task.spawn(function()
+        local ok = pcall(function()
+            local old = (getthreadidentity and getthreadidentity()) or 2
+            if setthreadidentity then pcall(setthreadidentity, 2) end
+            local mod = require(ReplicatedStorage.Shared.ReplicatedInstances.Explosions)
+            if setthreadidentity then pcall(setthreadidentity, old) end
+            if type(mod) == "table" and type(mod.GetInstance) == "function" then
+                mod:GetInstance(name)
+            end
+        end)
+        if not ok then ExplosionChanger.prefetchTried[name] = nil end
+    end)
+end
+
+EnableExplosionChanger = function(name)
+    if type(name) ~= "string" or name == "" then return false end
+    local resolved = Explosion_ResolveName(name)
+    if not resolved then return false end
+    name = resolved
+    if ExplosionChanger.enabled and ExplosionChanger.name == name then return true end
+    ExplosionChanger.enabled = true
+    ExplosionChanger.name = name
+    Explosion_Prefetch(name)
+    task.spawn(function()
+        for _ = 1, 20 do
+            if not ExplosionChanger.enabled or ExplosionChanger.name ~= name then return end
+            if Explosion_InstallHook() then return end
+            task.wait(0.5)
+        end
+    end)
+    return true
+end
+
+DisableExplosionChanger = function()
+    ExplosionChanger.enabled = false
+    ExplosionChanger.name = ""
+    local mod = ExplosionChanger.module
+    if mod and ExplosionChanger.hook and mod.PlayExplosion == ExplosionChanger.hook then
+        mod.PlayExplosion = ExplosionChanger.original
+    end
+    ExplosionChanger.original = nil
+    ExplosionChanger.hook = nil
+end
+
+_G._417_explosionChanger = ExplosionChanger
+_G._417_enableExplosion = EnableExplosionChanger
+_G._417_disableExplosion = DisableExplosionChanger
+RegisterCleanup(DisableExplosionChanger)
 
 HatSpoofer = {
     enabled = false,
@@ -2452,7 +3673,7 @@ local function WeldHatToCharacter(accessory, character)
         local targetAtt = character:FindFirstChild(attachment.Name, true)
         if targetAtt and targetAtt:IsA("Attachment") and targetAtt.Parent and targetAtt.Parent:IsA("BasePart") then
             local weld = Instance.new("Weld")
-            weld.Name = "VMax_HatWeld"
+            weld.Name = "Grimera_HatWeld"
             weld.Part0 = handle
             weld.Part1 = targetAtt.Parent
             weld.C0 = attachment.CFrame
@@ -2465,7 +3686,7 @@ local function WeldHatToCharacter(accessory, character)
     local head = character:FindFirstChild("Head")
     if head and head:IsA("BasePart") then
         local weld = Instance.new("Weld")
-        weld.Name = "VMax_HatWeld"
+        weld.Name = "Grimera_HatWeld"
         weld.Part0 = handle
         weld.Part1 = head
         weld.C0 = CFrame.new(0, -0.55, 0)
@@ -2476,7 +3697,7 @@ end
 local function ClearSpoofedHats(character)
     if not character then return end
     for _, child in ipairs(character:GetChildren()) do
-        if child:IsA("Accoutrement") and child:GetAttribute("VMaxSpoofedHat") then
+        if child:IsA("Accoutrement") and child:GetAttribute("GrimeraSpoofedHat") then
             child:Destroy()
         end
     end
@@ -2523,8 +3744,8 @@ ApplyHatAccessory = function(character, assetId)
     local acc = LoadAccessoryFromId(assetId)
     if not acc then return false end
 
-    acc.Name = "VMax_Hat_" .. tostring(assetId)
-    acc:SetAttribute("VMaxSpoofedHat", true)
+    acc.Name = "Grimera_Hat_" .. tostring(assetId)
+    acc:SetAttribute("GrimeraSpoofedHat", true)
 
     pcall(function()
         hum:AddAccessory(acc)
@@ -2540,7 +3761,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
     local id = ParseAccessoryId(rawId)
     if not id then
         if notifyOnSuccess then
-            Notify("Yarazen V Hybrid Evo", "Enter a valid Hat Accessory ID first.", 4)
+            Notify("privgrimera", "Enter a valid Hat Accessory ID first.", 4)
         end
         return false
     end
@@ -2552,7 +3773,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
 
     local okApplied = false
     if not HatSpoofer.connCharAdded then
-        HatSpoofer.connCharAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(char)
+        HatSpoofer.connCharAdded = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(char)
             task.wait(0.4)
             if HatSpoofer.enabled and HatSpoofer.accessoryId then
                 ApplyHatAccessory(char, HatSpoofer.accessoryId)
@@ -2566,9 +3787,9 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
         end
         if notifyOnSuccess then
             if okApplied then
-                Notify("Yarazen V Hybrid Evo", "Equipped Hat ID: " .. tostring(id), 3)
+                Notify("privgrimera", "equipped hat ID: " .. tostring(id), 3)
             else
-                Notify("Yarazen V Hybrid Evo", "Could not load accessory ID " .. tostring(id) .. ".", 4)
+                Notify("privgrimera", "could not load accessory ID " .. tostring(id) .. ".", 4)
             end
         end
     end)
@@ -2585,6 +3806,7 @@ DisableHatSpoofer = function()
         ClearSpoofedHats(LocalPlayer.Character)
     end
 end
+RegisterCleanup(DisableHatSpoofer)
 
 local WinstreakSpoofer = {
     enabled = false,
@@ -2652,7 +3874,7 @@ UpdateWinstreakDisplay = function()
 
     DisconnectWinstreakDisplayHooks()
 
-    WinstreakSpoofer.connText = VMaxTrack(valueLbl:GetPropertyChangedSignal("Text"):Connect(function()
+    WinstreakSpoofer.connText = GrimeraTrack(valueLbl:GetPropertyChangedSignal("Text"):Connect(function()
         if not WinstreakSpoofer.enabled or WinstreakSpoofer.updating then return end
         WinstreakSpoofer.originalText = valueLbl.Text
         WinstreakSpoofer.updating = true
@@ -2662,7 +3884,7 @@ UpdateWinstreakDisplay = function()
         WinstreakSpoofer.updating = false
     end))
 
-    WinstreakSpoofer.connEnabled = VMaxTrack(display:GetPropertyChangedSignal("Enabled"):Connect(function()
+    WinstreakSpoofer.connEnabled = GrimeraTrack(display:GetPropertyChangedSignal("Enabled"):Connect(function()
         if not WinstreakSpoofer.enabled or WinstreakSpoofer.updating then return end
         WinstreakSpoofer.originalEnabled = display.Enabled
         WinstreakSpoofer.updating = true
@@ -2674,7 +3896,7 @@ end
 EnableWinstreakSpoofer = function()
     WinstreakSpoofer.enabled = true
     if not WinstreakSpoofer.connChar then
-        WinstreakSpoofer.connChar = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+        WinstreakSpoofer.connChar = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function()
             WinstreakSpoofer.originalText = nil
             WinstreakSpoofer.originalIcon = nil
             WinstreakSpoofer.originalEnabled = nil
@@ -2732,24 +3954,59 @@ DisableWinstreakSpoofer = function()
     WinstreakSpoofer.originalIcon = nil
     WinstreakSpoofer.originalEnabled = nil
 end
+RegisterCleanup(DisableWinstreakSpoofer)
 
 local PlayerCosmeticsCleanup = {}
+
+local function GetPersistedCosmetics()
+    local store = _G._417_cosmeticsCleanup
+    if type(store) ~= "table" then
+        store = setmetatable({}, { __mode = "k" })
+        _G._417_cosmeticsCleanup = store
+    end
+    return store
+end
+
+local function IsKorbloxSpoofMesh(child)
+    return child:GetAttribute("GrimeraKorbloxMesh") == true
+        or string.find(child.MeshId or "", "101851696", 1, true) ~= nil
+end
+
+local function RememberLegMesh(entry, child)
+    if not entry or not entry.rightLegChildren then return end
+    if not child:IsA("SpecialMesh") then return end
+    if IsKorbloxSpoofMesh(child) then return end
+    for _, existing in ipairs(entry.rightLegChildren) do
+        if existing.MeshId == child.MeshId then
+            existing.Name = child.Name
+            existing.TextureId = child.TextureId
+            existing.Scale = child.Scale
+            return
+        end
+    end
+    table.insert(entry.rightLegChildren, {
+        Name = child.Name,
+        MeshId = child.MeshId,
+        TextureId = child.TextureId,
+        Scale = child.Scale,
+    })
+end
 
 local function SaveOriginalMeshes(char)
     local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
     if not rightLeg then return end
-    if not PlayerCosmeticsCleanup[char] then PlayerCosmeticsCleanup[char] = {} end
-    if not PlayerCosmeticsCleanup[char].rightLegChildren then
-        PlayerCosmeticsCleanup[char].rightLegChildren = {}
-        for _, child in ipairs(rightLeg:GetChildren()) do
-            if child:IsA("SpecialMesh") then
-                table.insert(PlayerCosmeticsCleanup[char].rightLegChildren, {
-                    MeshId = child.MeshId,
-                    TextureId = child.TextureId,
-                    Scale = child.Scale,
-                })
-            end
-        end
+    local store = GetPersistedCosmetics()
+    local entry = store[char]
+    if not entry then
+        entry = {}
+        store[char] = entry
+    end
+    PlayerCosmeticsCleanup[char] = entry
+    if not entry.rightLegChildren then
+        entry.rightLegChildren = {}
+    end
+    for _, child in ipairs(rightLeg:GetChildren()) do
+        RememberLegMesh(entry, child)
     end
 end
 
@@ -2760,25 +4017,81 @@ local function ApplyKorbloxMesh(char)
         if child:IsA("SpecialMesh") then child:Destroy() end
     end
     local mesh = Instance.new("SpecialMesh")
+    mesh.Name = "Mesh"
+    mesh:SetAttribute("GrimeraKorbloxMesh", true)
     mesh.MeshId = "rbxassetid://101851696"
     mesh.TextureId = "rbxassetid://115727863"
     mesh.Scale = Vector3.new(1, 1, 1)
     mesh.Parent = rightLeg
 end
 
+local KorbloxWatchedLegs = setmetatable({}, { __mode = "k" })
+local function WatchKorbloxLeg(char)
+    local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
+    if not rightLeg then return end
+    if KorbloxWatchedLegs[rightLeg] then return end
+    KorbloxWatchedLegs[rightLeg] = true
+    GrimeraTrack(rightLeg.ChildAdded:Connect(function(child)
+        if not config.optim.korblox then return end
+        if not child:IsA("SpecialMesh") then return end
+        if IsKorbloxSpoofMesh(child) then return end
+        local entry = PlayerCosmeticsCleanup[char] or GetPersistedCosmetics()[char]
+        if not entry then
+            entry = {}
+            GetPersistedCosmetics()[char] = entry
+            PlayerCosmeticsCleanup[char] = entry
+        end
+        if not entry.rightLegChildren then entry.rightLegChildren = {} end
+        RememberLegMesh(entry, child)
+        task.defer(function()
+            if config.optim.korblox and LocalPlayer.Character == char and char.Parent then
+                ApplyKorbloxMesh(char)
+            end
+        end)
+    end))
+    GrimeraTrack(rightLeg.ChildRemoved:Connect(function(child)
+        if not config.optim.korblox then return end
+        if not child:IsA("SpecialMesh") then return end
+        if not IsKorbloxSpoofMesh(child) then return end
+        task.defer(function()
+            if not config.optim.korblox then return end
+            if LocalPlayer.Character ~= char or not char.Parent then return end
+            local leg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
+            if leg ~= rightLeg then return end
+            for _, c in ipairs(rightLeg:GetChildren()) do
+                if c:IsA("SpecialMesh") and IsKorbloxSpoofMesh(c) then return end
+            end
+            ApplyKorbloxMesh(char)
+        end)
+    end))
+end
+
 local function RestoreOriginalMeshes(char)
     local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
     if not rightLeg then return end
+    local hasSpoof = false
+    for _, child in ipairs(rightLeg:GetChildren()) do
+        if child:IsA("SpecialMesh") and IsKorbloxSpoofMesh(child) then
+            hasSpoof = true
+            break
+        end
+    end
+    if not hasSpoof then return end
     for _, child in ipairs(rightLeg:GetChildren()) do
         if child:IsA("SpecialMesh") then child:Destroy() end
     end
-    if PlayerCosmeticsCleanup[char] and PlayerCosmeticsCleanup[char].rightLegChildren then
-        for _, data in ipairs(PlayerCosmeticsCleanup[char].rightLegChildren) do
-            local mesh = Instance.new("SpecialMesh")
-            mesh.MeshId = data.MeshId
-            mesh.TextureId = data.TextureId
-            mesh.Scale = data.Scale
-            mesh.Parent = rightLeg
+    local entry = PlayerCosmeticsCleanup[char] or GetPersistedCosmetics()[char]
+    if entry and entry.rightLegChildren then
+        for _, data in ipairs(entry.rightLegChildren) do
+            local staleSpoof = data.Name == nil and string.find(data.MeshId or "", "101851696", 1, true) ~= nil
+            if not staleSpoof then
+                local mesh = Instance.new("SpecialMesh")
+                if data.Name and data.Name ~= "" then mesh.Name = data.Name end
+                mesh.MeshId = data.MeshId
+                mesh.TextureId = data.TextureId
+                mesh.Scale = data.Scale or Vector3.new(1, 1, 1)
+                mesh.Parent = rightLeg
+            end
         end
     end
 end
@@ -2806,162 +4119,721 @@ UpdateKorbloxHeadless = function(char)
     SaveOriginalMeshes(char)
     if config.optim.korblox then ApplyKorbloxMesh(char) else RestoreOriginalMeshes(char) end
     if config.optim.headless then ApplyHeadlessMesh(char) else RestoreHead(char) end
+    WatchKorbloxLeg(char)
 end
 
-if LocalPlayer.Character then UpdateKorbloxHeadless(LocalPlayer.Character) end
-VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
-    for oldChar in pairs(PlayerCosmeticsCleanup) do
-        if oldChar ~= newChar then PlayerCosmeticsCleanup[oldChar] = nil end
+local function RefreshKorbloxHeadlessSoon(char)
+    if not char then return end
+    for _, delay in ipairs({ 0.4, 1.0, 2.0, 3.0 }) do
+        task.delay(delay, function()
+            if _G._417_gen ~= _configGen then return end
+            if LocalPlayer.Character ~= char then return end
+            if not char.Parent then return end
+            UpdateKorbloxHeadless(char)
+        end)
     end
-    task.delay(0.5, function() UpdateKorbloxHeadless(newChar) end)
-    VMaxTrack(newChar.Destroying:Connect(function() PlayerCosmeticsCleanup[newChar] = nil end))
+end
+
+local function ResetKorbloxHeadless()
+    local char = LocalPlayer.Character
+    if not char then return end
+    pcall(RestoreOriginalMeshes, char)
+    pcall(RestoreHead, char)
+end
+RegisterCleanup(ResetKorbloxHeadless)
+
+if LocalPlayer.Character then
+    UpdateKorbloxHeadless(LocalPlayer.Character)
+    RefreshKorbloxHeadlessSoon(LocalPlayer.Character)
+end
+GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
+    local store = GetPersistedCosmetics()
+    for oldChar in pairs(PlayerCosmeticsCleanup) do
+        if oldChar ~= newChar then
+            PlayerCosmeticsCleanup[oldChar] = nil
+            store[oldChar] = nil
+        end
+    end
+    RefreshKorbloxHeadlessSoon(newChar)
+    GrimeraTrack(newChar.Destroying:Connect(function()
+        PlayerCosmeticsCleanup[newChar] = nil
+        store[newChar] = nil
+    end))
 end))
 
-local Ignored_VFX = {
-    "BallEmit","Upgrade","Arch2","MaxHook","Wave","Totem","TotemRange",
-    "InfinityFX","maxTransmission","transmissionpart","Tornado","Barrier",
-    "GUARDIAN_DRAGON","DRAGON_POSITIONER","SpiritDeflect","Vanity",
-    "Platform","Swap","MaxBlink",
-}
-local Ignored_VFX_Set = {}
-for _, name in ipairs(Ignored_VFX) do Ignored_VFX_Set[name] = true end
+do
+	local noRenderCache = _G._417_noRenderCache
+	if not noRenderCache then
+		noRenderCache = setmetatable({}, { __mode = "k" })
+		_G._417_noRenderCache = noRenderCache
+	end
+	local noRenderConns = _G._417_noRenderConns
+	if noRenderConns then
+		for _, list in pairs(noRenderConns) do
+			for _, conn in ipairs(list) do
+				pcall(function() conn:Disconnect() end)
+			end
+		end
+	end
+	noRenderConns = setmetatable({}, { __mode = "k" })
+	_G._417_noRenderConns = noRenderConns
+	local noRenderMapFloors = _G._417_noRenderMapFloors
+	if not noRenderMapFloors then
+		noRenderMapFloors = setmetatable({}, { __mode = "k" })
+		_G._417_noRenderMapFloors = noRenderMapFloors
+	end
+	local noRenderActive = false
+	local noRenderConn = nil
+	local noRenderLightingConn = nil
+	local noRenderMapConn = nil
+	local noRenderRemovingConn = nil
+	local noRenderLightingRemovingConn = nil
+	local noRenderDecorationNames = {
+		vanity = true,
+		eggspawns = true,
+		decor = true,
+		decorations = true,
+		winterdecor = true,
+	}
 
-local noRenderConn = nil
-StartNoRender = function()
-    if noRenderConn then return end
-    pcall(function()
-        local fx = LocalPlayer:FindFirstChild("PlayerScripts")
-            and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
-            and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
-        if fx then fx.Disabled = true end
-    end)
-    if RuntimeFolder then
-        noRenderConn = VMaxTrack(RuntimeFolder.ChildAdded:Connect(function(child)
-            if not config.optim.noRender then return end
-            local cname = child.Name
-            if cname:find("PortalFor_", 1, true) or cname:find("WaypointFor_", 1, true) then return end
-            if Ignored_VFX_Set[cname] then return end
-            pcall(function() Debris:AddItem(child, 0) end)
+	local function noRenderSave(inst, prop, value)
+		local props = noRenderCache[inst]
+		if not props then
+			props = {}
+			noRenderCache[inst] = props
+		end
+		if props[prop] == nil then
+			local ok, current = pcall(function() return inst[prop] end)
+			if not ok then return end
+			props[prop] = current
+		end
+		pcall(function() inst[prop] = value end)
+	end
+
+	local function noRenderTransparent(seq)
+		if typeof(seq) ~= "NumberSequence" then return false end
+		for _, keypoint in ipairs(seq.Keypoints) do
+			if keypoint.Value < 1 then return false end
+		end
+		return true
+	end
+
+	local function noRenderIsDecorationName(name)
+		return noRenderDecorationNames[name:lower()] == true
+	end
+
+	local function noRenderIsBallTrail(inst)
+		if not inst:IsA("Trail") then return false end
+		local node = inst
+		while node.Parent and node.Parent ~= workspace do
+			node = node.Parent
+		end
+		if node.Parent ~= workspace then return false end
+		local name = node.Name
+		return name == "Balls" or name == "TrainingBalls"
+	end
+
+	local function noRenderIsEffect(inst)
+		if noRenderIsBallTrail(inst) then return false end
+		return inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail")
+			or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles")
+			or inst:IsA("Light") or inst:IsA("PostEffect")
+			or inst:IsA("Atmosphere") or inst:IsA("Clouds")
+			or inst:IsA("Explosion") or inst:IsA("SelectionBox") or inst:IsA("SelectionSphere")
+	end
+
+	local function noRenderApply(inst)
+		if not noRenderActive or not inst or not inst.Parent then return end
+		if noRenderIsBallTrail(inst) then return end
+		if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail")
+			or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles") then
+			noRenderSave(inst, "Enabled", false)
+			if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
+				noRenderSave(inst, "Transparency", NumberSequence.new(1))
+			end
+			if inst:IsA("ParticleEmitter") then pcall(function() inst:Clear() end) end
+		elseif inst:IsA("Light") or inst:IsA("PostEffect") then
+			noRenderSave(inst, "Enabled", false)
+		elseif inst:IsA("Explosion") then
+			noRenderSave(inst, "Visible", false)
+		elseif inst:IsA("Atmosphere") then
+			noRenderSave(inst, "Density", 0)
+			noRenderSave(inst, "Haze", 0)
+			noRenderSave(inst, "Glare", 0)
+		elseif inst:IsA("Clouds") then
+			noRenderSave(inst, "Enabled", false)
+			noRenderSave(inst, "Cover", 0)
+			noRenderSave(inst, "Density", 0)
+		elseif inst:IsA("SelectionBox") or inst:IsA("SelectionSphere") then
+			noRenderSave(inst, "Visible", false)
+		end
+	end
+
+	local function noRenderDrop(inst)
+		local list = noRenderConns[inst]
+		if list then
+			noRenderConns[inst] = nil
+			for _, conn in ipairs(list) do
+				pcall(function() conn:Disconnect() end)
+			end
+		end
+		local props = noRenderCache[inst]
+		if props then
+			noRenderCache[inst] = nil
+			pcall(function()
+				for prop, value in pairs(props) do
+					inst[prop] = value
+				end
+			end)
+		end
+	end
+
+	local function noRenderWatch(inst)
+		if noRenderConns[inst] then return end
+		local list = {}
+		noRenderConns[inst] = list
+		local function watch(prop, suppressed)
+			list[#list + 1] = inst:GetPropertyChangedSignal(prop):Connect(function()
+				if not noRenderActive then return end
+				if not suppressed() then noRenderApply(inst) end
+			end)
+		end
+		if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
+			watch("Enabled", function() return not inst.Enabled end)
+			watch("Transparency", function() return noRenderTransparent(inst.Transparency) end)
+		elseif inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles")
+			or inst:IsA("Light") or inst:IsA("PostEffect") then
+			watch("Enabled", function() return not inst.Enabled end)
+		elseif inst:IsA("Explosion") or inst:IsA("SelectionBox") or inst:IsA("SelectionSphere") then
+			watch("Visible", function() return not inst.Visible end)
+		elseif inst:IsA("Atmosphere") then
+			for _, prop in ipairs({ "Density", "Haze", "Glare" }) do
+				watch(prop, function() return inst[prop] <= 0 end)
+			end
+		elseif inst:IsA("Clouds") then
+			watch("Enabled", function() return not inst.Enabled end)
+			watch("Cover", function() return inst.Cover <= 0 end)
+			watch("Density", function() return inst.Density <= 0 end)
+		end
+		list[#list + 1] = inst.Destroying:Connect(function() noRenderDrop(inst) end)
+	end
+
+	local function noRenderSuppress(inst)
+		if not noRenderActive or not inst or not inst.Parent then return end
+		noRenderApply(inst)
+		noRenderWatch(inst)
+	end
+
+	local function noRenderPartTopY(part)
+		local cf, size = part.CFrame, part.Size
+		local top = -math.huge
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sy in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					local v = cf:PointToWorldSpace(Vector3.new(sx * size.X * 0.5, sy * size.Y * 0.5, sz * size.Z * 0.5))
+					if v.Y > top then top = v.Y end
+				end
+			end
+		end
+		return top
+	end
+
+	local function noRenderPartBottomY(part)
+		local cf, size = part.CFrame, part.Size
+		local bottom = math.huge
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sy in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					local v = cf:PointToWorldSpace(Vector3.new(sx * size.X * 0.5, sy * size.Y * 0.5, sz * size.Z * 0.5))
+					if v.Y < bottom then bottom = v.Y end
+				end
+			end
+		end
+		return bottom
+	end
+
+	local function noRenderFloorTop(map)
+		local floorPart = map:FindFirstChild("FLOOR") or map:FindFirstChild("PlayerFloor")
+		if not floorPart or not floorPart:IsA("BasePart") then
+			floorPart = map:FindFirstChild("FLOOR", true) or map:FindFirstChild("PlayerFloor", true)
+		end
+		if not floorPart or not floorPart:IsA("BasePart") then return nil, nil end
+		return noRenderPartTopY(floorPart), floorPart
+	end
+
+	local function noRenderWatchPart(part, hideTransparency)
+		if noRenderConns[part] then return end
+		local list = {}
+		noRenderConns[part] = list
+		local function watch(prop, target)
+			list[#list + 1] = part:GetPropertyChangedSignal(prop):Connect(function()
+				if not noRenderActive then return end
+				if part[prop] ~= target then noRenderSave(part, prop, target) end
+			end)
+		end
+		if hideTransparency then watch("Transparency", 1) end
+		watch("CastShadow", false)
+		list[#list + 1] = part.Destroying:Connect(function() noRenderDrop(part) end)
+	end
+
+	local function noRenderHidePart(part)
+		if not part:IsA("BasePart") then return end
+		noRenderSave(part, "Transparency", 1)
+		noRenderSave(part, "CastShadow", false)
+		noRenderWatchPart(part, true)
+	end
+
+	local function noRenderHideDecorationInstance(inst)
+		if inst:IsA("BasePart") then
+			noRenderHidePart(inst)
+		elseif inst:IsA("Decal") or inst:IsA("Texture") then
+			noRenderSave(inst, "Transparency", 1)
+		elseif inst:IsA("BillboardGui") or inst:IsA("SurfaceGui") then
+			noRenderSave(inst, "Enabled", false)
+		end
+	end
+
+	local function noRenderWatchDecoration(root)
+		if noRenderConns[root] then return end
+		local list = {}
+		noRenderConns[root] = list
+		list[#list + 1] = root.DescendantAdded:Connect(function(inst)
+			if not noRenderActive then return end
+			noRenderHideDecorationInstance(inst)
+		end)
+		list[#list + 1] = root.Destroying:Connect(function() noRenderDrop(root) end)
+	end
+
+	local function noRenderHideDecoration(root)
+		if not root or not root.Parent then return end
+		noRenderHideDecorationInstance(root)
+		for _, inst in ipairs(root:GetDescendants()) do
+			noRenderHideDecorationInstance(inst)
+		end
+		noRenderWatchDecoration(root)
+	end
+
+	local function noRenderHasDecorationAncestor(inst, stop)
+		local parent = inst.Parent
+		while parent and parent ~= stop do
+			if noRenderIsDecorationName(parent.Name) then return true end
+			parent = parent.Parent
+		end
+		return false
+	end
+
+	local function noRenderIsInDecoration(inst)
+		local parent = inst.Parent
+		while parent do
+			if noRenderIsDecorationName(parent.Name) then return true end
+			parent = parent.Parent
+		end
+		return false
+	end
+
+	local function noRenderMapAncestor(inst)
+		local mapFolder = workspace:FindFirstChild("Map")
+		if not mapFolder then return nil end
+		local parent = inst
+		while parent and parent.Parent ~= mapFolder do
+			parent = parent.Parent
+		end
+		if parent and parent.Parent == mapFolder then return parent end
+		return nil
+	end
+
+	local function noRenderIsUnderMap(part, floorTop)
+		local top = noRenderPartTopY(part)
+		if top < floorTop - 10 then return true, true end
+		local bottom = noRenderPartBottomY(part)
+		if bottom < floorTop - 100 and top <= floorTop + 5 and part.Size.X * part.Size.Z > 100000 then
+			return true, false
+		end
+		return false, false
+	end
+
+	local function noRenderSuppressMap(map)
+		if not noRenderActive or not map or not map.Parent then return end
+		for _, inst in ipairs(map:GetDescendants()) do
+			if noRenderIsDecorationName(inst.Name) and not noRenderHasDecorationAncestor(inst, map) then
+				noRenderHideDecoration(inst)
+			end
+		end
+		local floorTop, floorPart = noRenderFloorTop(map)
+		noRenderMapFloors[map] = floorTop
+		if not floorTop then return end
+		for _, inst in ipairs(map:GetDescendants()) do
+			if inst:IsA("BasePart") and inst ~= floorPart and not noRenderIsInDecoration(inst) then
+				local under, hide = noRenderIsUnderMap(inst, floorTop)
+				if under then
+					if hide then noRenderSave(inst, "Transparency", 1) end
+					noRenderSave(inst, "CastShadow", false)
+					noRenderWatchPart(inst, hide)
+				end
+			end
+		end
+	end
+
+	local function noRenderScanLobby()
+		local spawn = workspace:FindFirstChild("Spawn")
+		if not spawn then return end
+		for _, inst in ipairs(spawn:GetDescendants()) do
+			if noRenderIsDecorationName(inst.Name) and not noRenderHasDecorationAncestor(inst, spawn) then
+				noRenderHideDecoration(inst)
+			end
+		end
+	end
+
+	local function noRenderScanMaps()
+		local mapFolder = workspace:FindFirstChild("Map")
+		if not mapFolder then return end
+		for _, map in ipairs(mapFolder:GetChildren()) do
+			noRenderSuppressMap(map)
+		end
+	end
+
+	local function noRenderRestore()
+		for inst, list in pairs(noRenderConns) do
+			for _, conn in ipairs(list) do
+				pcall(function() conn:Disconnect() end)
+			end
+		end
+		table.clear(noRenderConns)
+		for inst, props in pairs(noRenderCache) do
+			pcall(function()
+				for prop, value in pairs(props) do
+					inst[prop] = value
+				end
+			end)
+		end
+		table.clear(noRenderCache)
+		table.clear(noRenderMapFloors)
+	end
+
+	local function noRenderWatchLighting(lighting)
+		if noRenderConns[lighting] then return end
+		local list = {}
+		noRenderConns[lighting] = list
+		local function watch(prop, target)
+			list[#list + 1] = lighting:GetPropertyChangedSignal(prop):Connect(function()
+				if not noRenderActive then return end
+				if lighting[prop] ~= target then noRenderSave(lighting, prop, target) end
+			end)
+		end
+		watch("FogEnd", 1e6)
+		watch("FogStart", 0)
+		watch("GlobalShadows", false)
+		watch("EnvironmentDiffuseScale", 0)
+		watch("EnvironmentSpecularScale", 0)
+	end
+
+	local function noRenderWatchTerrain(terrain)
+		if noRenderConns[terrain] then return end
+		local list = {}
+		noRenderConns[terrain] = list
+		local function watch(prop, target)
+			list[#list + 1] = terrain:GetPropertyChangedSignal(prop):Connect(function()
+				if not noRenderActive then return end
+				if terrain[prop] ~= target then noRenderSave(terrain, prop, target) end
+			end)
+		end
+		watch("WaterWaveSize", 0)
+		watch("WaterWaveSpeed", 0)
+	end
+
+	StartNoRender = function()
+		if noRenderActive then return end
+		for inst in pairs(noRenderCache) do
+			if typeof(inst) ~= "Instance" or inst.Parent == nil then
+				noRenderDrop(inst)
+			end
+		end
+		noRenderActive = true
+		local lighting = game:GetService("Lighting")
+		noRenderSave(lighting, "FogEnd", 1e6)
+		noRenderSave(lighting, "FogStart", 0)
+		noRenderSave(lighting, "GlobalShadows", false)
+		noRenderSave(lighting, "EnvironmentDiffuseScale", 0)
+		noRenderSave(lighting, "EnvironmentSpecularScale", 0)
+		noRenderWatchLighting(lighting)
+		local terrain = workspace.Terrain
+		noRenderSave(terrain, "WaterWaveSize", 0)
+		noRenderSave(terrain, "WaterWaveSpeed", 0)
+		noRenderWatchTerrain(terrain)
+		local ok, globalSettings = pcall(function() return settings() end)
+		local rendering = ok and globalSettings and globalSettings:FindFirstChild("Rendering")
+		if rendering then
+			pcall(function()
+				rendering.QualityLevel = Enum.QualityLevel.Level01
+				rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.DistanceBased
+			end)
+		end
+		for _, inst in ipairs(workspace:GetDescendants()) do
+			if noRenderIsEffect(inst) then
+				noRenderSuppress(inst)
+			end
+		end
+		for _, inst in ipairs(lighting:GetDescendants()) do
+			if noRenderIsEffect(inst) then
+				noRenderSuppress(inst)
+			end
+		end
+		noRenderScanMaps()
+		noRenderScanLobby()
+		noRenderConn = GrimeraTrack(workspace.DescendantAdded:Connect(function(inst)
+			if not noRenderActive then return end
+			if noRenderIsEffect(inst) then
+				noRenderSuppress(inst)
+				return
+			end
+			if inst:IsA("BasePart") or inst:IsA("Decal") or inst:IsA("Texture")
+				or inst:IsA("BillboardGui") or inst:IsA("SurfaceGui") then
+				if noRenderIsInDecoration(inst) then
+					noRenderHideDecorationInstance(inst)
+					return
+				end
+				local map = noRenderMapAncestor(inst)
+				if map then
+					local floorTop = noRenderMapFloors[map]
+					if not floorTop then
+						floorTop = noRenderFloorTop(map)
+						noRenderMapFloors[map] = floorTop
+					end
+					if floorTop and inst:IsA("BasePart") then
+						local under, hide = noRenderIsUnderMap(inst, floorTop)
+						if under then
+							if hide then noRenderSave(inst, "Transparency", 1) end
+							noRenderSave(inst, "CastShadow", false)
+							noRenderWatchPart(inst, hide)
+						end
+					end
+				end
+			end
+			if inst:IsA("BasePart") and inst.Name:lower() == "floor" then
+				local map = noRenderMapAncestor(inst)
+				if map then noRenderSuppressMap(map) end
+			end
+		end))
+		noRenderLightingConn = GrimeraTrack(lighting.DescendantAdded:Connect(function(inst)
+			if not noRenderActive then return end
+			if noRenderIsEffect(inst) then
+				noRenderSuppress(inst)
+			end
+		end))
+		noRenderRemovingConn = GrimeraTrack(workspace.DescendantRemoving:Connect(function(inst)
+			if noRenderCache[inst] or noRenderConns[inst] then
+				noRenderDrop(inst)
+			end
+		end))
+		noRenderLightingRemovingConn = GrimeraTrack(lighting.DescendantRemoving:Connect(function(inst)
+			if noRenderCache[inst] or noRenderConns[inst] then
+				noRenderDrop(inst)
+			end
+		end))
+		local mapFolder = workspace:FindFirstChild("Map")
+		if mapFolder then
+			noRenderMapConn = GrimeraTrack(mapFolder.ChildAdded:Connect(function(map)
+				if not noRenderActive then return end
+				task.defer(function()
+					if noRenderActive then noRenderSuppressMap(map) end
+				end)
+			end))
+		end
+	end
+
+	StopNoRender = function()
+		if not noRenderActive then return end
+		noRenderActive = false
+		if noRenderConn then noRenderConn:Disconnect() noRenderConn = nil end
+		if noRenderLightingConn then noRenderLightingConn:Disconnect() noRenderLightingConn = nil end
+		if noRenderMapConn then noRenderMapConn:Disconnect() noRenderMapConn = nil end
+		if noRenderRemovingConn then noRenderRemovingConn:Disconnect() noRenderRemovingConn = nil end
+		if noRenderLightingRemovingConn then noRenderLightingRemovingConn:Disconnect() noRenderLightingRemovingConn = nil end
+		noRenderRestore()
+		pcall(function()
+			local globalSettings = settings()
+			local rendering = globalSettings and globalSettings:FindFirstChild("Rendering")
+			if rendering then
+				rendering.QualityLevel = Enum.QualityLevel.Automatic
+				rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.DistanceBased
+			end
+		end)
+	end
+
+	local function setNoRender(value)
+		if value then
+			StartNoRender()
+		else
+			StopNoRender()
+		end
+	end
+	_G._417_setNoRender = setNoRender
+
+	RegisterCleanup(function()
+		if noRenderActive then pcall(StopNoRender) end
+		if _G._417_setNoRender == setNoRender then _G._417_setNoRender = nil end
+	end)
+end
+
+do
+    local JUGGERNAUT_UI_NAME = "HardcodedJuggernautUI"
+    local function stripJuggernaut(root)
+        if not root then return end
+        local direct = root:FindFirstChild(JUGGERNAUT_UI_NAME)
+        if direct then pcall(function() direct:Destroy() end) end
+        for _, d in ipairs(root:GetDescendants()) do
+            if d.Name == JUGGERNAUT_UI_NAME then
+                pcall(function() d:Destroy() end)
+            end
+        end
+    end
+    local function watchFolder(folder)
+        if not folder then return end
+        for _, child in ipairs(folder:GetChildren()) do
+            stripJuggernaut(child)
+        end
+        GrimeraTrack(folder.ChildAdded:Connect(function(child)
+            stripJuggernaut(child)
         end))
     end
-end
-
-StopNoRender = function()
-    if noRenderConn then noRenderConn:Disconnect() noRenderConn = nil end
-    pcall(function()
-        local fx = LocalPlayer:FindFirstChild("PlayerScripts")
-            and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
-            and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
-        if fx then fx.Disabled = false end
-    end)
-end
-
-local savedLightingState = nil
-local disabledEffectsCache = {}
-
-local function CaptureLightingOnce()
-    if savedLightingState then return end
-    pcall(function()
-        savedLightingState = {
-            GlobalShadows = Lighting.GlobalShadows,
-            EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
-            EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
-            Ambient = Lighting.Ambient,
-            OutdoorAmbient = Lighting.OutdoorAmbient,
-            ColorShift_Top = Lighting.ColorShift_Top,
-            ColorShift_Bottom = Lighting.ColorShift_Bottom,
-        }
-        for _, child in ipairs(Lighting:GetChildren()) do
-            if child:IsA("PostEffect") or child:IsA("Atmosphere") then
-                disabledEffectsCache[child] = child.Enabled
-            end
+    for _, folderName in ipairs({ "Alive", "Dead" }) do
+        watchFolder(workspace:FindFirstChild(folderName))
+    end
+    GrimeraTrack(workspace.ChildAdded:Connect(function(child)
+        if child.Name == "Alive" or child.Name == "Dead" then
+            watchFolder(child)
         end
-    end)
-end
-
-ApplyFPSBoost = function(enabled)
-    config.optim.fpsBoost = enabled
-    if enabled then
-        CaptureLightingOnce()
-        pcall(function()
-            Lighting.GlobalShadows = false
-            Lighting.EnvironmentSpecularScale = 0
-            Lighting.EnvironmentDiffuseScale = 0
-            workspace.Terrain.WaterWaveSize = 0
-            workspace.Terrain.WaterWaveSpeed = 0
-            for eff in pairs(disabledEffectsCache) do
-                if eff and eff.Parent then
-                    eff.Enabled = false
-                end
+    end))
+    GrimeraTrack(workspace.DescendantAdded:Connect(function(inst)
+        if inst.Name == JUGGERNAUT_UI_NAME then
+            pcall(function() inst:Destroy() end)
+        end
+    end))
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Character then stripJuggernaut(player.Character) end
+        GrimeraTrack(player.CharacterAdded:Connect(function(char)
+            stripJuggernaut(char)
+        end))
+    end
+    GrimeraTrack(Players.PlayerAdded:Connect(function(player)
+        if player.Character then stripJuggernaut(player.Character) end
+        GrimeraTrack(player.CharacterAdded:Connect(function(char)
+            stripJuggernaut(char)
+        end))
+    end))
+    task.spawn(function()
+        local gen = _G._417_gen
+        while _G._417_gen == gen do
+            for _, player in ipairs(Players:GetPlayers()) do
+                if player.Character then stripJuggernaut(player.Character) end
             end
-        end)
-        pcall(function()
-            if settings then
-                local rs = settings():FindFirstChild("Rendering")
-                if rs then
-                    rs.QualityLevel = Enum.QualityLevel.Level01
-                    rs.MeshPartDetailLevel = Enum.MeshPartDetailLevel.DistanceBased
-                end
-            end
-        end)
-    else
-        if savedLightingState then
-            pcall(function()
-                Lighting.GlobalShadows = savedLightingState.GlobalShadows
-                Lighting.EnvironmentSpecularScale = savedLightingState.EnvironmentSpecularScale
-                Lighting.EnvironmentDiffuseScale = savedLightingState.EnvironmentDiffuseScale
-                Lighting.Ambient = savedLightingState.Ambient
-                Lighting.OutdoorAmbient = savedLightingState.OutdoorAmbient
-                Lighting.ColorShift_Top = savedLightingState.ColorShift_Top
-                Lighting.ColorShift_Bottom = savedLightingState.ColorShift_Bottom
-                for eff, wasEnabled in pairs(disabledEffectsCache) do
-                    if eff and eff.Parent then
-                        eff.Enabled = wasEnabled
+            for _, folderName in ipairs({ "Alive", "Dead" }) do
+                local folder = workspace:FindFirstChild(folderName)
+                if folder then
+                    for _, child in ipairs(folder:GetChildren()) do
+                        stripJuggernaut(child)
                     end
                 end
-            end)
-        end
-        pcall(function()
-            workspace.Terrain.WaterWaveSize = 0.05
-            workspace.Terrain.WaterWaveSpeed = 10
-        end)
-        pcall(function()
-            if settings then
-                local rs = settings():FindFirstChild("Rendering")
-                if rs then
-                    rs.QualityLevel = Enum.QualityLevel.Automatic
-                    rs.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Automatic
-                end
             end
-        end)
-    end
+            task.wait(2)
+        end
+    end)
 end
 
-local lagSpikeCooldown = 0
+local lagGuard = {
+	strength = 0,
+	spikeHold = 0,
+	criticalHold = 0,
+	frameFast = 1 / 60,
+	frameSlow = 1 / 60,
+	frameBase = 1 / 60,
+	pingBase = 0,
+	pingJitter = 0,
+}
+
+local function lagGuardReset()
+	lagGuard.strength = 0
+	lagGuard.spikeHold = 0
+	lagGuard.criticalHold = 0
+	lagGuard.frameFast = 1 / 60
+	lagGuard.frameSlow = 1 / 60
+	lagGuard.frameBase = 1 / 60
+	lagGuard.pingBase = 0
+	lagGuard.pingJitter = 0
+end
+
 AntiLagTick = function(dt)
-    if not config.optim.antiLag then return 1.0 end
-    if lagSpikeCooldown > 0 then
-        lagSpikeCooldown -= math.min(dt, 0.1)
-    end
-    if dt > 0.042 then
-        lagSpikeCooldown = 0.35
-        pcall(function()
-            if RuntimeFolder then
-                local children = RuntimeFolder:GetChildren()
-                if #children > 24 then
-                    for i = 1, math.min(12, #children - 16) do
-                        Debris:AddItem(children[i], 0)
-                    end
-                end
-            end
-        end)
-        return 0.45
-    end
-    return lagSpikeCooldown > 0 and 0.7 or 1.0
+	if not config.optim.antiLag then
+		lagGuardReset()
+		return 1.0, false
+	end
+
+	local step = math.clamp(dt, 0, 0.5)
+	local frameFast = lagGuard.frameFast
+	lagGuard.frameFast = frameFast + (step - frameFast) * (step > frameFast and 0.5 or 0.04)
+	local frameSlow = lagGuard.frameSlow
+	lagGuard.frameSlow = frameSlow + (step - frameSlow) * 0.02
+	local baseWeight = lagGuard.frameSlow < lagGuard.frameBase and 0.25 or 0.05
+	lagGuard.frameBase = lagGuard.frameBase + (lagGuard.frameSlow - lagGuard.frameBase) * baseWeight
+
+	local ping = tonumber(Snapshot and Snapshot.ping) or 0
+	local pingSpike, pingCritical = false, false
+	if ping > 0 then
+		if lagGuard.pingBase <= 0 then
+			lagGuard.pingBase = ping
+			lagGuard.pingJitter = 0
+		else
+			local gap = math.abs(ping - lagGuard.pingBase)
+			lagGuard.pingJitter = lagGuard.pingJitter + (gap - lagGuard.pingJitter) * 0.05
+			local spikeGap = math.max(70, lagGuard.pingJitter * 2.5 + 40)
+			if ping > lagGuard.pingBase + spikeGap then
+				pingSpike = true
+				pingCritical = ping > lagGuard.pingBase + math.max(200, spikeGap * 2.5)
+				lagGuard.pingBase = lagGuard.pingBase + (ping - lagGuard.pingBase) * 0.15
+			elseif ping < lagGuard.pingBase - spikeGap then
+				lagGuard.pingBase = lagGuard.pingBase + (ping - lagGuard.pingBase) * 0.25
+			else
+				lagGuard.pingBase = lagGuard.pingBase + (ping - lagGuard.pingBase) * 0.08
+			end
+		end
+	end
+
+	local frameSpike = step > 0.055
+		or lagGuard.frameFast > math.max(lagGuard.frameBase * 1.7, lagGuard.frameBase + 0.012)
+	local frameCritical = step > 0.15
+		or lagGuard.frameFast > math.max(lagGuard.frameBase * 2.5, 0.08)
+
+	if frameCritical or pingCritical then
+		lagGuard.criticalHold = 0.5
+		lagGuard.spikeHold = math.max(lagGuard.spikeHold, 0.65)
+		lagGuard.strength = 1
+	elseif frameSpike or pingSpike then
+		lagGuard.spikeHold = 0.65
+		lagGuard.strength = math.min(1, lagGuard.strength + 0.7)
+	else
+		lagGuard.criticalHold = math.max(0, lagGuard.criticalHold - step)
+		lagGuard.spikeHold = math.max(0, lagGuard.spikeHold - step)
+		if lagGuard.criticalHold > 0 then
+			lagGuard.strength = math.max(lagGuard.strength, 0.8)
+		elseif lagGuard.spikeHold > 0 then
+			lagGuard.strength = math.max(lagGuard.strength, 0.5)
+		else
+			lagGuard.strength = math.max(0, lagGuard.strength - step * 0.9)
+		end
+	end
+
+	if lagGuard.criticalHold > 0 then
+		return 0, true
+	end
+
+	local frameBudget = math.clamp(0.02 / math.max(lagGuard.frameFast, 1e-3), 0.15, 1)
+	local scale = math.min(1 - 0.6 * lagGuard.strength, frameBudget)
+	return math.clamp(scale, 0.15, 1), false
 end
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "VMax_spam_btn"
+ScreenGui.Name = "Grimera_spam_btn"
+ScreenGui:SetAttribute("GrimeraGen", _configGen)
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -2970,73 +4842,97 @@ local coreGui = game:FindFirstChild("CoreGui")
 if coreGui then pcall(function() ScreenGui.Parent = coreGui end) end
 if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-local _isTouchMobile = VMaxIsTouch
+local _isTouchMobile = GrimeraIsTouch
 local FIXED_MAIN_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 0) or UDim2.new(0.5, -160, 0.15, 0)
 local draggableState = setmetatable({}, { __mode = "k" })
+local dragLoopConn = nil
+
+local function dragStep(dt)
+    local step = math.min(math.clamp(dt, 0, 0.05) * 28, 1)
+    local hadTarget = false
+    for frame, state in pairs(draggableState) do
+        local target = state.target
+        if target then
+            hadTarget = true
+            local c = frame.Position
+            local nx = c.X.Offset + (target.X.Offset - c.X.Offset) * step
+            local ny = c.Y.Offset + (target.Y.Offset - c.Y.Offset) * step
+            local settledX = math.abs(nx - target.X.Offset) < 0.5
+            local settledY = math.abs(ny - target.Y.Offset) < 0.5
+            if settledX then nx = target.X.Offset end
+            if settledY then ny = target.Y.Offset end
+            frame.Position = UDim2.new(target.X.Scale, nx, target.Y.Scale, ny)
+            if state.onDrag then state.onDrag(frame.Position) end
+            if settledX and settledY then state.target = nil end
+        end
+    end
+    if not hadTarget and dragLoopConn then
+        dragLoopConn:Disconnect()
+        dragLoopConn = nil
+    end
+end
+
+local function startDragLoop()
+    if dragLoopConn then return end
+    dragLoopConn = GrimeraTrack(RunService.RenderStepped:Connect(dragStep))
+end
 
 MakeDraggable = function(frame, onDrag, dragSource, onTap)
     local source = dragSource or frame
     local state = { dragging = false, moved = false, target = nil, dragInput = nil, dragStart = nil, startPos = nil, onDrag = onDrag, onTap = onTap }
     draggableState[frame] = state
-    VMaxTrack(source.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+    GrimeraTrack(source.InputBegan:Connect(function(input)
+        local inputType = input.UserInputType
+        if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
             state.dragging = true
             state.moved = false
             state.dragInput = input
             state.dragStart = input.Position
             state.startPos = frame.Position
             state.target = state.startPos
-            VMaxTrack(input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End and state.dragging then
-                    state.dragging = false
-                    if not state.moved and state.onTap then
-                        state.onTap()
-                    end
-                end
-            end))
-        end
-    end))
-    VMaxTrack(source.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            state.dragInput = input
-        end
-    end))
-    VMaxTrack(UserInputService.InputChanged:Connect(function(input)
-        if state.dragging and (input == state.dragInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
-            local d = input.Position - state.dragStart
-            if d.Magnitude > 7 then
-                state.moved = true
-            end
-            state.target = UDim2.new(
-                state.startPos.X.Scale, state.startPos.X.Offset + d.X,
-                state.startPos.Y.Scale, state.startPos.Y.Offset + d.Y
-            )
         end
     end))
 end
 
-VMaxTrack(RunService.RenderStepped:Connect(function(dt)
-    if next(draggableState) == nil then return end
-    local step = math.clamp(dt, 0, 0.05) * 28
-    for frame, state in pairs(draggableState) do
-        if not state.target then continue end
-        local c = frame.Position
-        local a = math.clamp(step, 0, 1)
-        local nx = c.X.Offset + (state.target.X.Offset - c.X.Offset) * a
-        local ny = c.Y.Offset + (state.target.Y.Offset - c.Y.Offset) * a
-        local settledX = math.abs(nx - state.target.X.Offset) < 0.5
-        local settledY = math.abs(ny - state.target.Y.Offset) < 0.5
-        if settledX then nx = state.target.X.Offset end
-        if settledY then ny = state.target.Y.Offset end
-        frame.Position = UDim2.new(state.target.X.Scale, nx, state.target.Y.Scale, ny)
-        if state.onDrag then state.onDrag(frame.Position) end
-        if settledX and settledY then state.target = nil end
+GrimeraTrack(UserInputService.InputChanged:Connect(function(input)
+    local inputType = input.UserInputType
+    if inputType ~= Enum.UserInputType.MouseMovement and inputType ~= Enum.UserInputType.Touch then return end
+    local position = input.Position
+    local updated = false
+    for _, state in pairs(draggableState) do
+        if state.dragging and (input == state.dragInput or inputType == Enum.UserInputType.MouseMovement) then
+            local d = position - state.dragStart
+            if d.Magnitude > 7 then
+                state.moved = true
+            end
+            local startPos = state.startPos
+            state.target = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + d.X,
+                startPos.Y.Scale, startPos.Y.Offset + d.Y
+            )
+            updated = true
+        end
+    end
+    if updated then startDragLoop() end
+end))
+
+GrimeraTrack(UserInputService.InputEnded:Connect(function(input)
+    local inputType = input.UserInputType
+    if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then return end
+    for _, state in pairs(draggableState) do
+        if state.dragging and input == state.dragInput then
+            state.dragging = false
+            state.dragInput = nil
+            if not state.moved and state.onTap then
+                state.onTap()
+            end
+        end
     end
 end))
 
 MainFrame = Instance.new("Frame")
 MainFrame.Size = UDim2.new(0, 142, 0, 64)
-MainFrame.Position = FIXED_MAIN_POS
+MainFrame.Position = CfgPos.decUDim2(config.hud_spam_pos, FIXED_MAIN_POS)
 MainFrame.BackgroundColor3 = VANTA_BG
 MainFrame.BackgroundTransparency = 0.04
 MainFrame.BorderSizePixel = 0
@@ -3083,12 +4979,6 @@ end
 StatusBtn, StatusLabel = CreateStyledButton(MainFrame, "SPAM")
 spamActive = false
 SpamAcc = 0
-local SPAM_RING_CAP = 2048
-realSpamTimestamps = table.create(SPAM_RING_CAP, 0)
-cpsHead = 1
-cpsTail = 0
-cpsCount = 0
-liveMeasuredCPS = 0
 
 ToggleSpam = function()
     spamActive = not spamActive
@@ -3096,44 +4986,8 @@ ToggleSpam = function()
     SetButtonActive(spamActive, StatusBtn, StatusLabel)
     StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
     SpamAcc = 0
-    cpsHead = 1
-    cpsTail = 0
-    cpsCount = 0
-    liveMeasuredCPS = 0
     SaveConfig(false)
 end
-
-local HudGui = Instance.new("ScreenGui")
-HudGui.Name = "VMax_hud_stats"
-HudGui.ResetOnSpawn = false
-HudGui.IgnoreGuiInset = true
-HudGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-
-local coreGuiHud = game:FindFirstChild("CoreGui")
-if coreGuiHud then pcall(function() HudGui.Parent = coreGuiHud end) end
-if not HudGui.Parent then HudGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
-
-StatsFrame = Instance.new("Frame")
-StatsFrame.Size = UDim2.new(0, 220, 0, 28)
-StatsFrame.Position = _isTouchMobile and UDim2.new(0.5, -110, 0, 44) or UDim2.new(0.5, -110, 0.015, 0)
-StatsFrame.BackgroundColor3 = VANTA_BG
-StatsFrame.BackgroundTransparency = 0.06
-StatsFrame.BorderSizePixel = 0
-StatsFrame.Parent = HudGui
-StatsFrame.Visible = config.show_ping_cps ~= false
-Instance.new("UICorner", StatsFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(StatsFrame, 45)
-MakeDraggable(StatsFrame, nil)
-
-StatsLabel = Instance.new("TextLabel")
-StatsLabel.Size = UDim2.new(1, -12, 1, 0)
-StatsLabel.Position = UDim2.new(0, 6, 0, 0)
-StatsLabel.BackgroundTransparency = 1
-StatsLabel.Text = "Ping: 0ms  |  CPS: 0"
-StatsLabel.TextColor3 = PURE_WHITE
-StatsLabel.Font = Enum.Font.ArialBold
-StatsLabel.TextSize = 13
-StatsLabel.Parent = StatsFrame
 
 ballStats = { current = 0, peak = 0 }
 
@@ -3156,7 +5010,8 @@ GetBallSpeed = function()
 end
 
 local SpeedGui = Instance.new("ScreenGui")
-SpeedGui.Name = "VMax_ball_speed"
+SpeedGui.Name = "Grimera_ball_speed"
+SpeedGui:SetAttribute("GrimeraGen", _configGen)
 SpeedGui.ResetOnSpawn = false
 SpeedGui.IgnoreGuiInset = true
 SpeedGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -3165,10 +5020,10 @@ local coreGuiSpeed = game:FindFirstChild("CoreGui")
 if coreGuiSpeed then pcall(function() SpeedGui.Parent = coreGuiSpeed end) end
 if not SpeedGui.Parent then SpeedGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-local FIXED_SPEED_POS = _isTouchMobile and UDim2.new(0.5, -100, 0, 76) or UDim2.new(0.5, -100, 0.055, 0)
+local FIXED_SPEED_POS = _isTouchMobile and UDim2.new(0.5, -125, 0, 44) or UDim2.new(0.5, -125, 0.015, 0)
 SpeedFrame = Instance.new("Frame")
-SpeedFrame.Size = UDim2.new(0, 200, 0, 24)
-SpeedFrame.Position = FIXED_SPEED_POS
+SpeedFrame.Size = UDim2.new(0, 250, 0, 44)
+SpeedFrame.Position = CfgPos.decUDim2(config.hud_speed_pos, FIXED_SPEED_POS)
 SpeedFrame.BackgroundColor3 = VANTA_BG
 SpeedFrame.BackgroundTransparency = 0.25
 SpeedFrame.BorderSizePixel = 0
@@ -3177,19 +5032,190 @@ SpeedFrame.Visible = config.show_ball_speed or false
 Instance.new("UICorner", SpeedFrame).CornerRadius = UDim.new(0, 0)
 
 SpeedLabel = Instance.new("TextLabel")
-SpeedLabel.Size = UDim2.new(1, 0, 1, 0)
+SpeedLabel.Size = UDim2.new(1, -12, 0, 16)
+SpeedLabel.Position = UDim2.new(0, 6, 0, 2)
 SpeedLabel.BackgroundTransparency = 1
-SpeedLabel.Text = "0 (0)"
-SpeedLabel.TextColor3 = PURE_WHITE
-SpeedLabel.TextStrokeTransparency = 0.2
+SpeedLabel.Text = "BALL SPEED"
+SpeedLabel.TextColor3 = RED_GLOW
+SpeedLabel.TextStrokeTransparency = 0.45
 SpeedLabel.TextStrokeColor3 = RED_SOFT
 SpeedLabel.Font = Enum.Font.ArialBold
-SpeedLabel.TextSize = 17
+SpeedLabel.TextSize = 12
+SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
 SpeedLabel.Parent = SpeedFrame
-MakeDraggable(SpeedFrame, nil)
+
+local SpeedHeader = Instance.new("Frame")
+SpeedHeader.Size = UDim2.new(1, -12, 0, 12)
+SpeedHeader.Position = UDim2.new(0, 6, 0, 20)
+SpeedHeader.BackgroundTransparency = 1
+SpeedHeader.Parent = SpeedFrame
+
+local function speedHeaderLabel(text, x, width, align)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0, width, 1, 0)
+    label.Position = UDim2.new(0, x, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = MUTED_WHITE
+    label.Font = Enum.Font.Arial
+    label.TextSize = 10
+    label.TextXAlignment = align
+    label.Parent = SpeedHeader
+    return label
+end
+
+speedHeaderLabel("BALL", 0, 68, Enum.TextXAlignment.Left)
+speedHeaderLabel("SPEED", 68, 80, Enum.TextXAlignment.Right)
+speedHeaderLabel("HIGH", 148, 80, Enum.TextXAlignment.Right)
+
+local SpeedRows = Instance.new("Frame")
+SpeedRows.Size = UDim2.new(1, -12, 0, 0)
+SpeedRows.Position = UDim2.new(0, 6, 0, 34)
+SpeedRows.BackgroundTransparency = 1
+SpeedRows.Parent = SpeedFrame
+
+local SpeedLayout = Instance.new("UIListLayout")
+SpeedLayout.Padding = UDim.new(0, 1)
+SpeedLayout.SortOrder = Enum.SortOrder.LayoutOrder
+SpeedLayout.Parent = SpeedRows
+
+BallSpeedRows = {}
+BallSpeedPeaks = setmetatable({}, { __mode = "k" })
+
+local function createSpeedRow(ball)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 0, 16)
+    frame.BackgroundColor3 = VANTA_CARD
+    frame.BackgroundTransparency = 0.55
+    frame.BorderSizePixel = 0
+    frame.Parent = SpeedRows
+
+    local name = Instance.new("TextLabel")
+    name.Size = UDim2.new(0, 68, 1, 0)
+    name.BackgroundTransparency = 1
+    name.Text = ball.Name
+    name.TextColor3 = PURE_WHITE
+    name.Font = Enum.Font.ArialBold
+    name.TextSize = 12
+    name.TextXAlignment = Enum.TextXAlignment.Left
+    name.Parent = frame
+
+    local cur = Instance.new("TextLabel")
+    cur.Size = UDim2.new(0, 80, 1, 0)
+    cur.Position = UDim2.new(0, 68, 0, 0)
+    cur.BackgroundTransparency = 1
+    cur.TextColor3 = PURE_WHITE
+    cur.Font = Enum.Font.ArialBold
+    cur.TextSize = 12
+    cur.TextXAlignment = Enum.TextXAlignment.Right
+    cur.Parent = frame
+
+    local high = Instance.new("TextLabel")
+    high.Size = UDim2.new(0, 80, 1, 0)
+    high.Position = UDim2.new(0, 148, 0, 0)
+    high.BackgroundTransparency = 1
+    high.TextColor3 = RED_GLOW
+    high.Font = Enum.Font.ArialBold
+    high.TextSize = 12
+    high.TextXAlignment = Enum.TextXAlignment.Right
+    high.Parent = frame
+
+    return { frame = frame, name = name, cur = cur, high = high }
+end
+
+local ballHudNext = 0
+local ballHudList = {}
+local ballHudSeen = setmetatable({}, { __mode = "k" })
+local ballHudTick = 0
+local ballHudRowCount = -1
+
+local function ballHudScan(folder, list, seen, tick)
+    if not folder or not folder.Parent then return end
+    local children = folder:GetChildren()
+    for i = 1, #children do
+        local ball = children[i]
+        if ball:GetAttribute("realBall") then
+            local speed = ball.AssemblyLinearVelocity.Magnitude
+            local zoom = ball:FindFirstChild("zoomies")
+            if zoom and zoom:IsA("LinearVelocity") then
+                local zoomSpeed = zoom.VectorVelocity.Magnitude
+                if zoomSpeed > speed then speed = zoomSpeed end
+            end
+            local peak = BallSpeedPeaks[ball] or 0
+            if speed > peak then
+                peak = speed
+                BallSpeedPeaks[ball] = peak
+            end
+            seen[ball] = tick
+            list[#list + 1] = { ball = ball, speed = speed, peak = peak }
+        end
+    end
+end
+
+function UpdateBallSpeedHUD()
+    if not SpeedFrame.Visible then return end
+    local now = os.clock()
+    if now < ballHudNext then return end
+    ballHudNext = now + 0.05
+    ballHudTick += 1
+    local tick = ballHudTick
+    local list = ballHudList
+    table.clear(list)
+    ballHudScan(BallsFolder, list, ballHudSeen, tick)
+    ballHudScan(cachedTrainingBalls, list, ballHudSeen, tick)
+    local count = #list
+    if count > 1 then
+        table.sort(list, function(a, b)
+            if a.speed == b.speed then return a.ball.Name < b.ball.Name end
+            return a.speed > b.speed
+        end)
+    end
+    for index = 1, count do
+        local entry = list[index]
+        local ball = entry.ball
+        local row = BallSpeedRows[ball]
+        if not row or not row.frame.Parent then
+            row = createSpeedRow(ball)
+            BallSpeedRows[ball] = row
+        end
+        if row.order ~= index then
+            row.order = index
+            row.frame.LayoutOrder = index
+        end
+        local ballName = ball.Name
+        if row.ballName ~= ballName then
+            row.ballName = ballName
+            row.name.Text = ballName
+        end
+        local curNum = math.floor(entry.speed + 0.5)
+        if row.curNum ~= curNum then
+            row.curNum = curNum
+            row.cur.Text = tostring(curNum)
+        end
+        local highNum = math.floor(entry.peak + 0.5)
+        if row.highNum ~= highNum then
+            row.highNum = highNum
+            row.high.Text = tostring(highNum)
+        end
+    end
+    for ball, row in pairs(BallSpeedRows) do
+        if ballHudSeen[ball] ~= tick then
+            row.frame:Destroy()
+            BallSpeedRows[ball] = nil
+            BallSpeedPeaks[ball] = nil
+        end
+    end
+    if count ~= ballHudRowCount then
+        ballHudRowCount = count
+        SpeedFrame.Size = UDim2.new(0, 250, 0, 40 + count * 17)
+    end
+end
+
+MakeDraggable(SpeedFrame, CfgPos.saver("hud_speed_pos"))
 
 local PeptideGui = Instance.new("ScreenGui")
-PeptideGui.Name = "VMax_peptide_hud"
+PeptideGui.Name = "Grimera_peptide_hud"
+PeptideGui:SetAttribute("GrimeraGen", _configGen)
 PeptideGui.ResetOnSpawn = false
 PeptideGui.IgnoreGuiInset = true
 PeptideGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -3198,18 +5224,18 @@ local coreGuiPeptide = game:FindFirstChild("CoreGui")
 if coreGuiPeptide then pcall(function() PeptideGui.Parent = coreGuiPeptide end) end
 if not PeptideGui.Parent then PeptideGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-local FIXED_PEPTIDE_POS = _isTouchMobile and UDim2.new(0.5, -70, 0, 106) or UDim2.new(0.5, -70, 0.095, 0)
+local FIXED_PEPTIDE_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 74) or UDim2.new(0.5, -312, 0.15, 0)
 local PeptideFrame = Instance.new("Frame")
-PeptideFrame.Size = UDim2.new(0, 140, 0, 24)
-PeptideFrame.Position = FIXED_PEPTIDE_POS
+PeptideFrame.Size = UDim2.new(0, 142, 0, 24)
+PeptideFrame.Position = CfgPos.decUDim2(config.hud_peptide_pos, FIXED_PEPTIDE_POS)
 PeptideFrame.BackgroundColor3 = VANTA_BG
-PeptideFrame.BackgroundTransparency = 0.06
+PeptideFrame.BackgroundTransparency = 0.04
 PeptideFrame.BorderSizePixel = 0
 PeptideFrame.Parent = PeptideGui
 PeptideFrame.Visible = false
 Instance.new("UICorner", PeptideFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(PeptideFrame, 45)
-MakeDraggable(PeptideFrame, nil)
+ApplyVantaShimmer(PeptideFrame, 50)
+MakeDraggable(PeptideFrame, CfgPos.saver("hud_peptide_pos"))
 
 local PeptideLabel = Instance.new("TextLabel")
 PeptideLabel.Size = UDim2.new(1, -12, 1, 0)
@@ -3221,23 +5247,84 @@ PeptideLabel.Font = Enum.Font.ArialBold
 PeptideLabel.TextSize = 13
 PeptideLabel.Parent = PeptideFrame
 
-function UpdatePeptideHUD(enabled)
+local FIXED_LAGGER_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 102) or UDim2.new(0.5, -312, 0.15, 28)
+local LaggerFrame = Instance.new("Frame")
+LaggerFrame.Size = UDim2.new(0, 142, 0, 40)
+LaggerFrame.Position = CfgPos.decUDim2(config.hud_lagger_pos, FIXED_LAGGER_POS)
+LaggerFrame.BackgroundColor3 = VANTA_BG
+LaggerFrame.BackgroundTransparency = 0.04
+LaggerFrame.BorderSizePixel = 0
+LaggerFrame.Parent = PeptideGui
+LaggerFrame.Visible = false
+Instance.new("UICorner", LaggerFrame).CornerRadius = UDim.new(0, 0)
+ApplyVantaShimmer(LaggerFrame, 50)
+
+local LaggerBtn, LaggerLabel = CreateStyledButton(LaggerFrame, "LAG")
+MakeDraggable(LaggerFrame, CfgPos.saver("hud_lagger_pos"), LaggerBtn, function()
+    if _G._417_toggleLagger then _G._417_toggleLagger() end
+end)
+
+local FIXED_AP_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 146) or UDim2.new(0.5, -312, 0.15, 72)
+local APFrame = Instance.new("Frame")
+APFrame.Size = UDim2.new(0, 142, 0, 40)
+APFrame.Position = CfgPos.decUDim2(config.hud_ap_pos, FIXED_AP_POS)
+APFrame.BackgroundColor3 = VANTA_BG
+APFrame.BackgroundTransparency = 0.04
+APFrame.BorderSizePixel = 0
+APFrame.Parent = PeptideGui
+APFrame.Visible = config.show_ap == true
+Instance.new("UICorner", APFrame).CornerRadius = UDim.new(0, 0)
+ApplyVantaShimmer(APFrame, 50)
+
+local APBtn, APLabel = CreateStyledButton(APFrame, "AP")
+MakeDraggable(APFrame, CfgPos.saver("hud_ap_pos"), APBtn, function()
+    if _G._417_toggleAP then _G._417_toggleAP() end
+end)
+
+local function UpdateAPButton()
+    local active = config.auto_parry == true
+    APLabel.Text = active and "AP ON" or "AP"
+    SetButtonActive(active, APBtn, APLabel)
+end
+UpdateAPButton()
+
+_G._417_apFrame = APFrame
+_G._417_updateAPButton = UpdateAPButton
+_G._417_setAPVisible = function(value)
+    APFrame.Visible = value and true or false
+    config.show_ap = value and true or false
+    SaveConfig(false)
+end
+_G._417_toggleAP = function()
+    local target = not config.auto_parry
+    if _G._417_setAutoParry then
+        _G._417_setAutoParry(target, false)
+    else
+        config.auto_parry = target
+        UpdateAPButton()
+    end
+    SaveConfig(false)
+end
+
+function UpdatePeptideHUD(enabled, showOverride)
     if enabled == nil then
         enabled = config.peptide_spam == true
     end
-    if enabled then
-        PeptideFrame.Visible = true
-        
-        if PeptideRunning then
-            PeptideLabel.Text = "PEPTIDE: ACTIVE"
-            PeptideLabel.TextColor3 = RED_GLOW
-        else
-            PeptideLabel.Text = "PEPTIDE: INACTIVE"
-            PeptideLabel.TextColor3 = PURE_WHITE
-        end
-    else
-        PeptideFrame.Visible = false
+    local show = showOverride
+    if show == nil then
+        show = config.show_lagger == true
     end
+    PeptideFrame.Visible = enabled
+    if PeptideRunning then
+        PeptideLabel.Text = "PEPTIDE: ACTIVE"
+        PeptideLabel.TextColor3 = RED_GLOW
+    else
+        PeptideLabel.Text = "PEPTIDE: INACTIVE"
+        PeptideLabel.TextColor3 = PURE_WHITE
+    end
+    LaggerFrame.Visible = show
+    LaggerLabel.Text = PeptideRunning and "LAGGING" or "LAG"
+    SetButtonActive(PeptideRunning, LaggerBtn, LaggerLabel)
 end
 UpdatePeptideHUD()
 
@@ -3315,7 +5402,9 @@ function RestoreSwordPose()
 end
 
 function RestoreDefaultAnimations(delaySeconds)
+    local restoreGen = _G._417_gen
     task.delay(delaySeconds or 1, function()
+        if _G._417_gen ~= restoreGen then return end
         local char = LocalPlayer.Character
         if not char then return end
         StopPeptideTracks(char)
@@ -3324,16 +5413,18 @@ function RestoreDefaultAnimations(delaySeconds)
         if animate and animate:IsA("BaseScript") then
             pcall(function() animate.Disabled = true end)
             task.wait(0.12)
+            if _G._417_gen ~= restoreGen then return end
             pcall(function() animate.Disabled = false end)
         elseif humanoid then
             pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Landed) end)
         end
         task.wait(0.1)
+        if _G._417_gen ~= restoreGen then return end
         StopPeptideTracks(char)
         RestoreSwordPose()
         local deadline = os.clock() + 3.5
         while os.clock() < deadline do
-            if PeptideRunning then return end
+            if _G._417_gen ~= restoreGen or PeptideRunning then return end
             StopPeptideTracks(char)
             task.wait(0.15)
         end
@@ -3343,32 +5434,49 @@ end
 
 TogglePeptideFromKeybind = function()
     if config.peptide_spam ~= true then return end
-    
+
     local wasRunning = PeptideRunning
     PeptideRunning = not PeptideRunning
     if wasRunning then
         RestoreDefaultAnimations(1)
     end
-    
+
     UpdatePeptideHUD()
 end
 
-local lastBallId = nil
-task.spawn(function()
-    while true do
-        local newId = nil
-        local function scan(c)
-            if not c or newId then return end
-            for _, v in ipairs(c:GetChildren()) do
-                if v:GetAttribute("realBall") then newId = v:GetDebugId(); return end
-            end
-        end
-        scan(BallsFolder)
-        if not newId then scan(cachedTrainingBalls) end
-        if newId and newId ~= lastBallId then ballStats.peak = 0; lastBallId = newId end
-        task.wait(0.3)
+ToggleLaggerHUD = function()
+    local wasRunning = PeptideRunning
+    PeptideRunning = not PeptideRunning
+    if wasRunning then
+        RestoreDefaultAnimations(1)
+    elseif config.peptide_spam ~= true then
+        config.peptide_spam = true
+        SaveConfig(false)
     end
-end)
+    UpdatePeptideHUD()
+end
+_G._417_toggleLagger = ToggleLaggerHUD
+_G._417_peptideFrame = PeptideFrame
+
+local lastBallId = nil
+do
+    local ballGen = _G._417_gen
+    task.spawn(function()
+        while _G._417_gen == ballGen do
+            local newId = nil
+            local function scan(c)
+                if not c or newId then return end
+                for _, v in ipairs(c:GetChildren()) do
+                    if v:GetAttribute("realBall") then newId = v:GetDebugId(); return end
+                end
+            end
+            scan(BallsFolder)
+            if not newId then scan(cachedTrainingBalls) end
+            if newId and newId ~= lastBallId then ballStats.peak = 0; lastBallId = newId end
+            task.wait(0.3)
+        end
+    end)
+end
 
 Connections = {}
 BallHelper = {
@@ -3380,6 +5488,8 @@ BallHelper = {
             curving = os.clock(),
         },
     },
+    lobbyGateAt = 0,
+    lobbyGateOpen = true,
 }
 CurrentTarget = nil
 Ball_Zoomies_Cache = setmetatable({}, { __mode = "k" })
@@ -3389,7 +5499,7 @@ pcall(function()
     local net = require(ReplicatedStorage.Packages._Index["sleitnick_net@0.1.0"].net)
     for _, child in ipairs(net:GetChildren()) do
         if child:IsA("UnreliableRemoteEvent") and child.Name ~= "URE/ReplicateBallPosition" then
-            VMaxTrack(child.OnClientEvent:Connect(function(ball, pos)
+            GrimeraTrack(child.OnClientEvent:Connect(function(ball, pos)
                 if not ball or not ball.Parent then
                     if ball == Tracked_Ball then Tracked_Ball, Real_Ball_Position = nil, nil end
                     return
@@ -3423,71 +5533,53 @@ do
         local PRY = SwordsCtrl:FindFirstChild("PRY")
         if not PRY then error("no PRY") end
         local parryFunction = require(PRY)
-        local encoder = debug.getupvalue(parryFunction, 4)
-        local hash = debug.getupvalue(parryFunction, 8)
-        if type(encoder) ~= "function" or hash == nil then error("bad PRY upvalues") end
-        local SignalLib
-        local pk = ReplicatedStorage:FindFirstChild("Packages")
-        if pk then
-            local direct = pk:FindFirstChild("Signal")
-            if direct then
-                local okS, lib = pcall(require, direct)
-                if okS then SignalLib = lib end
-            end
-            if not SignalLib then
-                local idx = pk:FindFirstChild("_Index")
-                if idx then
-                    for _, c in ipairs(idx:GetChildren()) do
-                        if c.Name:find("Signal") then
-                            local okS, lib = pcall(require, c)
-                            if okS then SignalLib = lib; break end
+        if type(parryFunction) ~= "function" then error("PRY is not a function") end
+        -- Make PRY's VM checks return the vanilla answers.
+        local pryPath = PRY.Parent and PRY.Parent:GetFullName() or ""
+        local pryPatched = false
+        pcall(function()
+            if type(debug.getconstants) ~= "function" or type(debug.setconstant) ~= "function" then return end
+            local vmUps = debug.getupvalues(parryFunction)
+            if type(vmUps) ~= "table" then return end
+            for _, vm in ipairs(vmUps) do
+                if type(vm) == "table" and type(rawget(vm, 1)) == "function" and type(rawget(vm, 3)) == "function" then
+                    local constants = debug.getconstants(vm[3])
+                    if type(constants) == "table" then
+                        for i, value in ipairs(constants) do
+                            if type(value) == "string" then
+                                pcall(debug.setconstant, vm[3], i, "OK")
+                            end
                         end
                     end
+                    rawset(vm, 1, function() return pryPath end)
+                    rawset(vm, 3, function() return "OK" end)
+                    pryPatched = true
+                    break
                 end
             end
+        end)
+        _G._417_pry = parryFunction
+        _G._417_pryPatched = pryPatched
+        if not pryPatched then
+            print("[grimera] fireserver: PRY patch could not be applied")
         end
-        if not SignalLib then error("no Signal lib") end
-        local remote, key, timeKey
-        local timeHash = {}
-        local durations = {1.5, 1.25, 1, 0.75, 0.625}
-        local signal = SignalLib.new()
-        VMaxTrack(signal:Connect(parryFunction))
-        local function capture(event, eventHash, eventKey, proof, duration, direction, targets, aim, flag)
-            if eventHash == hash and type(eventKey) == "string" and type(proof) == "string"
-                and type(duration) == "number" and typeof(direction) == "CFrame"
-                and type(targets) == "table" and type(aim) == "table" and type(flag) == "boolean" then
-                remote, key = event, eventKey
-            end
-        end
-        local fireServer
-        fireServer = hookfunction(Instance.new("RemoteEvent").FireServer, newcclosure(function(event, ...)
-            local caller = (not checkcaller) or (function()
-                local ok, r = pcall(checkcaller); return ok and r
-            end)()
-            if not remote and not caller then capture(event, ...) end
-            return fireServer(event, ...)
-        end))
         local pd = Replion.Client:WaitReplion("Data")
-        return function(direction, targets, aim)
+        local durations = { 1.5, 1.25, 1, 0.75, 0.625 }
+        local shadowed = false
+        return function(direction, targets, aim, mode, spam)
             local tp = pd and pd:Get("timesParried") or 0
             local duration = durations[tp + 1] or 0.5
             if noobParry then
                 local kills = pd:Get("TotalStats.Kills") or 0
                 duration = kills < 20 and duration * kills / 20 or duration
             end
-            if not key then signal:Fire(duration, direction, targets, aim, false) return true end
-            timeKey = timeKey or encoder(key, "TIME")
-            if type(timeKey) ~= "string" or #timeKey == 0 then return false end
-            local stamp = tostring(math.floor(workspace:GetServerTimeNow() * 100))
-            table.clear(timeHash)
-            for i = 1, #stamp do
-                timeHash[i] = string.char(bit32.bxor(
-                    (string.byte(stamp, i) + i) % 256,
-                    string.byte(timeKey, (i - 1) % #timeKey + 1)
-                ))
+            if mode == "fireserver" or mode == "fireserver (indev)" then
+                return _G._417_firePRY and _G._417_firePRY(duration, direction, aim, targets, spam) or false
             end
-            fireServer(remote, hash, key, table.concat(timeHash), duration, direction, targets, aim, false)
-            return true
+            if _G._417_dispatchParry then
+                return _G._417_dispatchParry()
+            end
+            return false
         end
     end)
     if ok and result then
@@ -3496,88 +5588,717 @@ do
 end
 
 if not sendParry then
-    local replicated_storage = ReplicatedStorage
-    local _token
-    local controllersFolder = replicated_storage:FindFirstChild("Controllers")
-    if controllersFolder and debug and debug.info and debug.getupvalues then
-        for _, desc in ipairs(controllersFolder:GetDescendants()) do
-            if desc:IsA("ModuleScript") and desc.Name:find("PRY", 1, true) then
-                local okM, mod = pcall(require, desc)
-                if okM and type(mod) == "function" then
-                    for _, v in debug.getupvalues(mod) do
-                        if type(v) == "function" then _token = v; break end
-                    end
-                end
-                if _token then break end
-            end
-        end
-    end
-    local function _tokenize(uid)
-        if type(_token) ~= "function" or type(uid) ~= "string" then return nil end
-        local time = tostring(math.floor(workspace:GetServerTimeNow() * 100))
-        local key = _token(uid, "TIME")
-        if type(key) ~= "string" or #key == 0 then return nil end
-        local chars = table.create(#time)
-        for i = 1, #time do
-            chars[i] = string.char(bit32.bxor(
-                (string.byte(time, i) + i) % 256,
-                string.byte(key, (i - 1) % #key + 1)
-            ))
-        end
-        return table.concat(chars)
-    end
-    local _reverted, _original = {}, {}
-    local function _is_valid(a)
-        return #a == 8 and type(a[2]) == "string" and type(a[3]) == "string"
-            and type(a[4]) == "number" and typeof(a[5]) == "CFrame"
-            and type(a[6]) == "table" and type(a[7]) == "table" and type(a[8]) == "boolean"
-    end
-    local function _hook(remote)
-        if _reverted[remote] then return end
-        local meta = getrawmetatable(remote)
-        if not meta or _original[meta] then return end
-        _original[meta] = true
-        setreadonly(meta, false)
-        local oldIndex = meta.__index
-        meta.__index = function(self, k)
-            if (k == "FireServer" and self:IsA("RemoteEvent")) or (k == "InvokeServer" and self:IsA("RemoteFunction")) then
-                return function(_, ...)
-                    local a = {...}
-                    if _is_valid(a) and not _reverted[self] then _reverted[self] = a end
-                    return oldIndex(self, k)(_, table.unpack(a))
-                end
-            end
-            return oldIndex(self, k)
-        end
-        setreadonly(meta, true)
-    end
-    if getrawmetatable and setreadonly then
-        local remotesFolder = replicated_storage:FindFirstChild("Remotes")
-        local scanRoot = remotesFolder or replicated_storage
-        for _, rem in ipairs(scanRoot:GetDescendants()) do
-            if rem:IsA("RemoteEvent") or rem:IsA("RemoteFunction") then _hook(rem) end
-        end
-    end
-    task.wait(0.5)
-    local function getScrieieRemote()
-        for rem, args in pairs(_reverted) do
-            if rem and rem.Parent and rem:IsA("RemoteEvent") and type(args) == "table" then
-                return rem, args
-            end
-        end
-    end
-    sendParry = function(direction, targets, aim)
-        local rem, args = getScrieieRemote()
-        if not rem or not args then return false end
-        local token = _tokenize(args[2])
-        if not token then return false end
-        rem:FireServer(args[1], args[2], token, 0.5, direction, targets, aim, false)
+    sendParry = function() return false end
+end
+
+_G._417_pryState = {
+    apLastAt = 0,
+    lastAt = 0,
+    tokens = 0,
+    refillAt = 0,
+    spamWindowAt = 0,
+    spamWindowSent = 0,
+    measuredCPS = 0,
+}
+-- AP: 25/s gate. APM: token bucket paced by the CPS scheduler.
+local function pryTakeToken(state, spam)
+    local now = os.clock()
+    if not spam then
+        if now - state.apLastAt < 0.04 then return false end
+        state.apLastAt = now
+        state.lastAt = now
         return true
+    end
+    local cps = math.clamp(tonumber(config.spam_cps) or 480, 120, 2000)
+    local rate = cps * 1.10 + 5
+    local capacity = math.max(8, math.ceil(cps / 18))
+    local refillAt = state.refillAt
+    if refillAt == 0 then
+        state.tokens = capacity
+        state.refillAt = now
+    else
+        local elapsed = now - refillAt
+        if elapsed > 0 then
+            state.tokens = math.min(capacity, state.tokens + elapsed * rate)
+            state.refillAt = now
+        end
+    end
+    if state.tokens < 1 then return false end
+    state.tokens = state.tokens - 1
+    state.lastAt = now
+    return true
+end
+_G._417_firePRY = function(duration, direction, aim, targets, spam)
+    local parry = _G._417_pry
+    if type(parry) ~= "function" then return false end
+    local state = _G._417_pryState
+    local now = os.clock()
+    if not pryTakeToken(state, spam == true) then return false end
+    local camera = workspace.CurrentCamera
+    if not camera then return false end
+    local positions = targets
+    if type(positions) ~= "table" or next(positions) == nil then
+        positions = {}
+        local alive = workspace:FindFirstChild("Alive") or workspace
+        for _, character in ipairs(alive:GetChildren()) do
+            if character:IsA("Model") then
+                local root = character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart
+                if root then
+                    positions[character.Name] = camera:WorldToScreenPoint(root.Position)
+                end
+            end
+        end
+        local lobbyTargets = _G._417_getLobbyTrainingTargets and _G._417_getLobbyTrainingTargets() or {}
+        for _, obj in ipairs(lobbyTargets) do
+            local root = obj:IsA("BasePart") and obj or (obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart)
+            if root then
+                positions[obj.Name] = camera:WorldToScreenPoint(root.Position)
+            end
+        end
+    end
+    local fireAim = aim
+    if type(fireAim) ~= "table" or type(fireAim[1]) ~= "number" or type(fireAim[2]) ~= "number" then
+        if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
+            local viewport = camera.ViewportSize
+            fireAim = { viewport.X * 0.5, viewport.Y * 0.5 }
+        else
+            local mouse = UserInputService:GetMouseLocation()
+            fireAim = { mouse.X, mouse.Y }
+        end
+    end
+    local fireDirection = direction
+    if typeof(fireDirection) ~= "CFrame" then
+        fireDirection = camera.CFrame
+    end
+    local ok = pcall(parry, duration or 0.5, fireDirection, positions, fireAim, false)
+    if spam == true and ok then
+        if state.spamWindowAt == 0 then state.spamWindowAt = now end
+        state.spamWindowSent = state.spamWindowSent + 1
+        local window = now - state.spamWindowAt
+        if window >= 0.5 then
+            state.measuredCPS = state.spamWindowSent / window
+            state.spamWindowAt = now
+            state.spamWindowSent = 0
+        end
+    end
+    return ok
+end
+
+local VirtualInputManager = Instance.new("VirtualInputManager")
+local cachedBlockKeybind = nil
+local lastNativeParryAt = 0
+local NATIVE_PARRY_INTERVAL = 1 / 60
+
+local function GetBlockKeybind()
+    if cachedBlockKeybind then return cachedBlockKeybind end
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    local settings = playerGui and playerGui:FindFirstChild("Settings")
+    local frame = settings and settings:FindFirstChild("Frame")
+    local inner = frame and frame:FindFirstChild("Frame")
+    local block = inner and inner:FindFirstChild("Keybinds/Block")
+    if block then
+        for _, name in ipairs({ "Keybind1", "Keybind2", "Keybind3" }) do
+            local keybind = block:FindFirstChild(name)
+            local textBox = keybind and keybind:FindFirstChild("TextBox")
+            local text = textBox and tostring(textBox.Text)
+            if text and text ~= "" then
+                local ok, keyCode = pcall(function() return Enum.KeyCode[text] end)
+                if ok and keyCode then
+                    cachedBlockKeybind = keyCode
+                    return keyCode
+                end
+            end
+        end
+    end
+    return Enum.KeyCode.F
+end
+
+_G._417_touchParryCache = _G._417_touchParryCache or {}
+_G._417_getBlockReport = function()
+    local cache = _G._417_touchParryCache
+    local report = cache.report
+    if report then return report end
+    local now = os.clock()
+    if cache.reportTriedAt and now - cache.reportTriedAt < 1 then return nil end
+    cache.reportTriedAt = now
+    local controllers = ReplicatedStorage:FindFirstChild("Controllers")
+    local swords
+    if controllers then
+        for _, inst in ipairs(controllers:GetChildren()) do
+            if string.find(inst.Name, "SwordsController", 1, true) then
+                swords = inst
+                break
+            end
+        end
+    end
+    local module = swords and swords:FindFirstChild("BlockInputReport")
+    if module then
+        local ok, required = pcall(require, module)
+        if ok and type(required) == "table" and type(rawget(required, "Send")) == "function" then
+            cache.report = required
+            return required
+        end
+    end
+    return nil
+end
+
+-- Hide writefile from the game's parry stack check.
+_G._417_writeHide = function()
+    local cache = _G._417_touchParryCache
+    if cache.writeHidden then return end
+    local keys = { "writefile", "writefileasync", "appendfile", "PluginManager" }
+    local envs = { getfenv(1), getfenv(0) }
+    local seen = {}
+    local saved = {}
+    local function hideFrom(target)
+        if type(target) ~= "table" or seen[target] then return end
+        seen[target] = true
+        local entry = { index = target, values = {} }
+        for _, key in ipairs(keys) do
+            local value = rawget(target, key)
+            if value ~= nil then
+                entry.values[key] = value
+                pcall(function() rawset(target, key, nil) end)
+            end
+        end
+        if next(entry.values) then
+            table.insert(saved, entry)
+        end
+    end
+    local function hideChain(env)
+        local node = env
+        for _ = 1, 8 do
+            if type(node) ~= "table" or seen[node] then break end
+            hideFrom(node)
+            local ok, mt = pcall(getmetatable, node)
+            local index = ok and type(mt) == "table" and rawget(mt, "__index")
+            if type(index) ~= "table" then break end
+            node = index
+        end
+    end
+    for _, env in ipairs(envs) do
+        if type(env) == "table" then hideChain(env) end
+    end
+    if type(getgenv) == "function" then
+        local genv = getgenv()
+        if type(genv) == "table" then hideChain(genv) end
+    end
+    cache.writeHidden = saved
+end
+
+_G._417_writeRestore = function()
+    local cache = _G._417_touchParryCache
+    local saved = cache.writeHidden
+    if not saved then return end
+    cache.writeHidden = nil
+    for _, entry in ipairs(saved) do
+        for key, value in pairs(entry.values) do
+            pcall(function() rawset(entry.index, key, value) end)
+        end
     end
 end
 
-if not sendParry then
-    sendParry = function() return false end
+-- Replace PluginManager with a harmless fake for the parry path.
+_G._417_shadowPluginManager = function(fn)
+    local ok, env = pcall(getfenv, fn)
+    if not ok or type(env) ~= "table" then return end
+    pcall(function()
+        rawset(env, "PluginManager", function()
+            return { CreatePlugin = function() return nil end }
+        end)
+    end)
+end
+
+_G._417_fireBindable = function(bindable, ...)
+    bindable:Fire(...)
+end
+
+-- Fire the parry from a BindableEvent so this executor frame stays off its stack.
+_G._417_bindParryCall = function(fn, ...)
+    local cache = _G._417_touchParryCache
+    if cache.bindFn ~= fn then
+        if cache.bindable then
+            pcall(function() cache.bindable:Destroy() end)
+        end
+        local bindable = Instance.new("BindableEvent")
+        bindable.Event:Connect(fn)
+        cache.bindable = bindable
+        cache.bindFn = fn
+    end
+    _G._417_writeHide()
+    pcall(_G._417_fireBindable, cache.bindable, ...)
+    local token = (cache.writeToken or 0) + 1
+    cache.writeToken = token
+    task.delay(0.2, function()
+        if cache.writeToken == token then
+            _G._417_writeRestore()
+        end
+    end)
+end
+
+_G._417_touchParry = function()
+    local cache = _G._417_touchParryCache
+    local gen = _G._417_gen
+    if cache.gen ~= gen then
+        cache.handler = nil
+        cache.isTouch = nil
+        cache.parry = nil
+        cache.entry = nil
+        cache.report = nil
+        cache.reportTriedAt = nil
+        cache.reportNotified = nil
+        cache.pathNotified = nil
+        _G._417_writeRestore()
+        if cache.bindable then
+            pcall(function() cache.bindable:Destroy() end)
+        end
+        cache.bindable = nil
+        cache.bindFn = nil
+        cache.writeToken = nil
+        cache.gen = gen
+    end
+    local function isSwordFn(f)
+        if type(f) ~= "function" then return false end
+        local ok, src = pcall(debug.info, f, "s")
+        return ok and type(src) == "string" and string.find(src, "SwordsController", 1, true) ~= nil
+    end
+    local function findParryFn(f)
+        local okU, ups = pcall(debug.getupvalues, f)
+        if not okU then return nil end
+        for _, v in ipairs(ups) do
+            if isSwordFn(v) then return v end
+        end
+        return nil
+    end
+    local function findIn(button, eventName, allowAny)
+        local event = button[eventName]
+        if not event then return nil end
+        local ok, conns = pcall(getconnections, event)
+        if not ok then return nil end
+        local first
+        for _, conn in ipairs(conns) do
+            local f = conn.Function
+            if type(f) == "function" then
+                if isSwordFn(f) or findParryFn(f) then return f end
+                if allowAny and not first then first = f end
+            end
+        end
+        return first
+    end
+    local handler, isTouch = cache.handler, cache.isTouch
+    if not handler then
+        local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+        if not playerGui then return false end
+        local button
+        for _, inst in ipairs(CollectionService:GetTagged("BlockButton")) do
+            if inst.Name == "Block" and inst:IsA("GuiButton") and inst:IsDescendantOf(playerGui) then
+                button = inst
+                break
+            end
+        end
+        if not button then
+            local hotbar = playerGui:FindFirstChild("Hotbar")
+            button = hotbar and hotbar:FindFirstChild("Block")
+        end
+        if not button then return false end
+        local allowAny = GrimeraIsTouch == true
+        handler = findIn(button, "MouseButton1Up", allowAny) or findIn(button, "MouseButton1Down", allowAny)
+        isTouch = handler ~= nil
+        handler = handler or findIn(button, "Activated")
+        if not handler then return false end
+        cache.handler = handler
+        cache.isTouch = isTouch
+        _G._417_shadowPluginManager(handler)
+    end
+    local parryFn = cache.parry
+    if parryFn == nil then
+        parryFn = findParryFn(handler) or false
+        cache.parry = parryFn
+        if parryFn then _G._417_shadowPluginManager(parryFn) end
+    end
+    if not isTouch and not GrimeraIsTouch then return false end
+    if isTouch or GrimeraIsTouch then
+        if parryFn then
+            if not cache.pathNotified then
+                cache.pathNotified = true
+                print("[grimera] mobile parry: game block entry")
+            end
+            _G._417_bindParryCall(parryFn, false, "Touch", "Button", os.clock() - 0.04 - math.random() * 0.06)
+            return true
+        end
+        if handler then
+            if not cache.pathNotified then
+                cache.pathNotified = true
+                print("[grimera] mobile parry: game block handler")
+            end
+            _G._417_bindParryCall(handler, false, "Touch", "Button", os.clock())
+            return true
+        end
+        return false
+    end
+    return (pcall(handler))
+end
+
+_G._417_findBlockEntry = function()
+    local cache = _G._417_touchParryCache
+    if cache.entry then return cache.entry end
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if not playerGui then return nil end
+    local button
+    for _, inst in ipairs(CollectionService:GetTagged("BlockButton")) do
+        if inst.Name == "Block" and inst:IsA("GuiButton") and inst:IsDescendantOf(playerGui) then
+            button = inst
+            break
+        end
+    end
+    if not button then
+        local hotbar = playerGui:FindFirstChild("Hotbar")
+        button = hotbar and hotbar:FindFirstChild("Block")
+    end
+    if not button then return nil end
+    local function isSwordFn(f)
+        if type(f) ~= "function" then return false end
+        local ok, src = pcall(debug.info, f, "s")
+        return ok and type(src) == "string" and string.find(src, "SwordsController", 1, true) ~= nil
+    end
+    local function findEntry(f)
+        if type(f) ~= "function" then return nil end
+        local ok, ups = pcall(debug.getupvalues, f)
+        if ok then
+            for _, v in ipairs(ups) do
+                if isSwordFn(v) then return v end
+            end
+        end
+        if isSwordFn(f) then return f end
+        return nil
+    end
+    for _, eventName in ipairs({ "Activated", "MouseButton1Up", "MouseButton1Down" }) do
+        local event = button[eventName]
+        if event then
+            local ok, conns = pcall(getconnections, event)
+            if ok then
+                for _, conn in ipairs(conns) do
+                    local entry = findEntry(conn.Function)
+                    if entry then
+                        cache.entry = entry
+                        if _G._417_shadowPluginManager then
+                            _G._417_shadowPluginManager(entry)
+                            local ups = debug.getupvalues(entry)
+                            if type(ups) == "table" and type(ups[2]) == "function" then
+                                _G._417_shadowPluginManager(ups[2])
+                            end
+                        end
+                        return entry
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+do
+    local macroGen = _G._417_gen
+    -- Clear SwordsController's parry lock flags while AP/APM runs.
+    local ParryPatch = {
+        parryGate = nil,
+        blockEntry = nil,
+        nextResolve = 0,
+    }
+    _G._417_nativeParry = ParryPatch
+
+    local function getUpvalue(fn, index)
+        if type(fn) ~= "function" then return nil end
+        local ok, ups = pcall(debug.getupvalues, fn)
+        if not ok or type(ups) ~= "table" then return nil end
+        return ups[index]
+    end
+
+    local function setUpvalue(fn, index, value)
+        if type(fn) ~= "function" then return false end
+        return (pcall(debug.setupvalue, fn, index, value))
+    end
+
+    local function isSwordFn(fn)
+        if type(fn) ~= "function" then return false end
+        local ok, src = pcall(debug.info, fn, "s")
+        return ok and type(src) == "string" and string.find(src, "SwordsController", 1, true) ~= nil
+    end
+
+    local function resolveParryGate()
+        local entry = _G._417_findBlockEntry and _G._417_findBlockEntry() or nil
+        if not entry then return end
+        ParryPatch.blockEntry = entry
+        local chain = { entry }
+        local fn = entry
+        for _ = 1, 3 do
+            local nxt = getUpvalue(fn, 2)
+            if type(nxt) ~= "function" or nxt == fn then break end
+            chain[#chain + 1] = nxt
+            fn = nxt
+        end
+        local function flagCount(candidate)
+            local score = 0
+            for i = 1, 3 do
+                if type(getUpvalue(candidate, i)) == "boolean" then score = score + 1 end
+            end
+            return score
+        end
+        local gate
+        for i = 2, #chain do
+            local candidate = chain[i]
+            if isSwordFn(candidate) and flagCount(candidate) > 0 then
+                gate = candidate
+                break
+            end
+        end
+        if not gate then
+            local best, bestScore
+            for _, candidate in ipairs(chain) do
+                if isSwordFn(candidate) then
+                    local score = flagCount(candidate)
+                    if score > 0 and (not bestScore or score > bestScore) then
+                        best, bestScore = candidate, score
+                    end
+                end
+            end
+            gate = best
+        end
+        ParryPatch.parryGate = gate
+    end
+
+    local function clearAttribute(inst, name, value)
+        if inst and inst:GetAttribute(name) then
+            pcall(function() inst:SetAttribute(name, value) end)
+        end
+    end
+
+    local function clearParryState()
+        local lp = LocalPlayer
+        clearAttribute(lp, "InLobbyParryCooldown", false)
+        clearAttribute(lp, "Stunned", false)
+        local char = lp.Character
+        if not char then return end
+        clearAttribute(char, "Stunned", false)
+        clearAttribute(char, "InLobbyParryCooldown", false)
+    end
+
+    local function macroTick()
+        if not (config.auto_parry or spamActive) then return end
+        local now = os.clock()
+        if now >= ParryPatch.nextResolve then
+            ParryPatch.nextResolve = now + 0.5
+            if not ParryPatch.parryGate then resolveParryGate() end
+        end
+        local gate = ParryPatch.parryGate
+        if gate then
+            for i = 1, 3 do
+                if getUpvalue(gate, i) == true then setUpvalue(gate, i, false) end
+            end
+        end
+        clearParryState()
+    end
+
+    local function onCharacterAdded()
+        ParryPatch.parryGate = nil
+        ParryPatch.blockEntry = nil
+        ParryPatch.nextResolve = 0
+        task.delay(0.5, function()
+            pcall(function()
+                if _G._417_gen ~= macroGen then return end
+                if not (config.auto_parry or spamActive) then return end
+                resolveParryGate()
+            end)
+        end)
+    end
+
+    GrimeraTrack(RunService.Heartbeat:Connect(function()
+        pcall(macroTick)
+    end))
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(onCharacterAdded))
+    task.defer(function()
+        pcall(function()
+            if _G._417_gen ~= macroGen then return end
+            if not (config.auto_parry or spamActive) then return end
+            resolveParryGate()
+        end)
+    end)
+end
+
+-- Make u192 read the mouse aim instead of the viewport centre.
+_G._417_forceKeyboardAim = function(blockParry)
+    local ok, ups = pcall(debug.getupvalues, blockParry)
+    if not ok or type(ups) ~= "table" then return nil end
+    local index, real, proxy
+    for i, v in ipairs(ups) do
+        if typeof(v) == "Instance" and v:IsA("UserInputService") then
+            index, real = i, v
+            break
+        elseif type(v) == "table" then
+            local meta = rawget(v, "__417_keyboardAim")
+            if type(meta) == "table" and meta.parry == blockParry then
+                index, real, proxy = i, meta.real, v
+                break
+            end
+        end
+    end
+    if not index then return nil end
+    if not proxy then
+        proxy = setmetatable({}, {
+            __index = function(_, key)
+                if key == "GetLastInputType" then
+                    return function() return Enum.UserInputType.Keyboard end
+                end
+                local value = real[key]
+                if type(value) == "function" then
+                    return function(_, ...) return value(real, ...) end
+                end
+                return value
+            end,
+        })
+        rawset(proxy, "__417_keyboardAim", { parry = blockParry, real = real })
+        pcall(debug.setupvalue, blockParry, index, proxy)
+        local check = debug.getupvalues(blockParry)
+        if not check or check[index] ~= proxy then return nil end
+    end
+    local meta = rawget(proxy, "__417_keyboardAim")
+    meta.count = (meta.count or 0) + 1
+    local restored = false
+    return function()
+        if restored then return end
+        restored = true
+        meta.count = meta.count - 1
+        if meta.count <= 0 then
+            meta.count = 0
+            pcall(debug.setupvalue, blockParry, index, meta.real)
+        end
+    end
+end
+
+_G._417_parryDispatch = {}
+_G._417_dispatchParry = function()
+    local entry = _G._417_findBlockEntry and _G._417_findBlockEntry()
+    if not entry then return false end
+    local d = _G._417_parryDispatch
+    if d.entry ~= entry then
+        local ok, ups = pcall(debug.getupvalues, entry)
+        if not ok or type(ups) ~= "table" then return false end
+        local ctrl, blockParry, report = ups[1], ups[2], ups[3]
+        if type(ctrl) ~= "table" or type(blockParry) ~= "function" then return false end
+        if type(report) ~= "table" or type(report.Send) ~= "function" then return false end
+        d.entry = entry
+        d.ctrl = ctrl
+        d.blockParry = blockParry
+        d.report = report
+        if _G._417_shadowPluginManager then
+            _G._417_shadowPluginManager(blockParry)
+            _G._417_shadowPluginManager(entry)
+        end
+    end
+    if not d.invoke then
+        d.invoke = function()
+            local s = _G._417_parryDispatch
+            local c = s.ctrl
+            local okCall, parried = pcall(
+                s.blockParry,
+                c.CharacterSword or "Base Sword",
+                c.SwordType or "Single",
+                c.AnimationCollection or "Single",
+                false
+            )
+            if s.restoreAim then s.restoreAim(); s.restoreAim = nil end
+            if not okCall then
+                s.result = false
+                return
+            end
+            s.result = not not parried
+            if parried then
+                local inputType = s.inputType
+                if not inputType then
+                    local okName, name = pcall(function() return s.report:GetLastInputTypeName() end)
+                    inputType = okName and name or "Mouse"
+                end
+                pcall(function() s.report:Send(inputType, s.clickName, s.touchAt) end)
+            end
+        end
+    end
+    d.result = false
+    d.restoreAim = nil
+    if GrimeraIsTouch then
+        d.inputType = "Touch"
+        d.clickName = "Button"
+        d.touchAt = os.clock() - 0.04 - math.random() * 0.06
+    else
+        local restoreAim = _G._417_forceKeyboardAim(d.blockParry)
+        if not restoreAim then return false end
+        d.restoreAim = restoreAim
+        task.delay(2, function()
+            if d.restoreAim == restoreAim then
+                restoreAim()
+                d.restoreAim = nil
+            end
+        end)
+        d.inputType = "Keyboard"
+        d.clickName = nil
+        d.touchAt = nil
+    end
+    local ok = pcall(_G._417_bindParryCall, d.invoke)
+    if d.restoreAim then d.restoreAim(); d.restoreAim = nil end
+    return ok and d.result == true
+end
+
+_G._417_directParryReady = function()
+    local now = os.clock()
+    local last = _G._417_directParryAt or 0
+    local sinceSend = now - last
+    if sinceSend < 0.11 then return false end
+    local successAt = _G._417_parrySuccessAt or 0
+    if successAt > last then
+        return (now - successAt) >= 0.11
+    end
+    return sinceSend >= 1.3
+end
+
+_G._417_touchParryRemote = function()
+    local cache = _G._417_touchParryCache
+    local report = _G._417_getBlockReport()
+    if not report then return false end
+    if not _G._417_directParryReady() then return false end
+    _G._417_directParryAt = os.clock()
+    _G._417_bindParryCall(report.Send, report, "Touch", "Button", os.clock() - 0.04 - math.random() * 0.06)
+    if not cache.reportNotified then
+        cache.reportNotified = true
+        print("[grimera] mobile parry: direct BlockPressInput fallback")
+    end
+    return true
+end
+
+local function ParryHardware()
+    if type(mouse1click) ~= "function" then return false end
+    if type(isrbxactive) == "function" and not isrbxactive() then return false end
+    return (pcall(mouse1click))
+end
+
+local function ParryKeyboard()
+    local keyCode = GetBlockKeybind()
+    if not keyCode then return false end
+    task.spawn(function()
+        local identity = getthreadidentity and getthreadidentity()
+        if identity and identity ~= 8 and setthreadidentity then pcall(setthreadidentity, 8) end
+        pcall(function()
+            VirtualInputManager:SendKeyEvent(true, keyCode, false, game)
+            VirtualInputManager:SendKeyEvent(false, keyCode, false, game)
+        end)
+        if identity and identity ~= 8 and setthreadidentity then pcall(setthreadidentity, identity) end
+    end)
+    return true
+end
+
+local function NativeParryReady()
+    local now = os.clock()
+    if now - lastNativeParryAt < NATIVE_PARRY_INTERVAL then return false end
+    lastNativeParryAt = now
+    return true
 end
 
 linear_predict = function(a, b, t)
@@ -3623,6 +6344,124 @@ local function select_target_by_mouse()
     return best
 end
 
+local function IsMouseTargetValid(character)
+    if not character or character == LocalPlayer.Character then return false end
+    if character:GetAttribute("Dead") then return false end
+    if character:GetAttribute("Invisible") then return false end
+    if character:GetAttribute("IsEncryptedClone") then return false end
+    if character:GetAttribute("IsDoppelganger") then return false end
+    if character:GetAttribute("IsBoss") then return false end
+    return true
+end
+
+local LOBBY_TARGET_TAGS = { "LobbyTrainingTarget", "LobbyTrainingClientTarget" }
+
+local function GetLobbyTrainingTargets()
+    local list = {}
+    if not LocalPlayer:GetAttribute("LobbyTraining") then return list end
+    local seen = {}
+    for _, tag in ipairs(LOBBY_TARGET_TAGS) do
+        for _, part in ipairs(CollectionService:GetTagged(tag)) do
+            if part:IsA("BasePart") and part:IsDescendantOf(workspace) and not seen[part] then
+                seen[part] = true
+                list[#list + 1] = part
+            end
+        end
+    end
+    local dead = workspace:FindFirstChild("Dead")
+    if dead then
+        for _, character in ipairs(dead:GetChildren()) do
+            if character:IsA("Model") and character:FindFirstChild("HumanoidRootPart") and not seen[character] then
+                local player = Players:GetPlayerFromCharacter(character)
+                if player and player:GetAttribute("LobbyTraining") then
+                    seen[character] = true
+                    list[#list + 1] = character
+                end
+            end
+        end
+    end
+    return list
+end
+_G._417_getLobbyTrainingTargets = GetLobbyTrainingTargets
+
+local function GetMouseTarget()
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    local mouseX, mouseY
+    if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+        local vp = cam.ViewportSize
+        mouseX, mouseY = vp.X * 0.5, vp.Y * 0.5
+    else
+        local mp = UserInputService:GetMouseLocation()
+        mouseX, mouseY = mp.X, mp.Y
+    end
+    local best, bestDist = nil, math.huge
+    local bestScreenX, bestScreenY
+    local function consider(pos, obj)
+        -- GetMouseLocation uses screen space; WorldToViewportPoint does not.
+        local pt, onScreen = cam:WorldToScreenPoint(pos)
+        if onScreen then
+            local dist = (Vector2.new(pt.X, pt.Y) - Vector2.new(mouseX, mouseY)).Magnitude
+            if dist < bestDist then
+                bestDist = dist
+                best = obj
+                bestScreenX, bestScreenY = pt.X, pt.Y
+            end
+        end
+    end
+    for _, c in ipairs(AliveFolder:GetChildren()) do
+        local root = c:FindFirstChild("HumanoidRootPart") or c.PrimaryPart
+        if root and IsMouseTargetValid(c) then
+            consider(root.Position, c)
+        end
+    end
+    for _, obj in ipairs(GetLobbyTrainingTargets()) do
+        if obj ~= LocalPlayer.Character then
+            local root = obj:IsA("BasePart") and obj or (obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart)
+            if root then
+                consider(root.Position, obj)
+            end
+        end
+    end
+    return best, mouseX, mouseY, bestScreenX, bestScreenY
+end
+
+local function LeadTargetPosition(origin, target)
+    local part
+    if target then
+        if target:IsA("BasePart") then
+            part = target
+        else
+            part = target.PrimaryPart or target:FindFirstChild("HumanoidRootPart")
+        end
+    end
+    if not part then return nil end
+    local pos = part.Position
+    local vel = part.AssemblyLinearVelocity
+    if vel and vel.Magnitude > 1 then
+        local lead = math.clamp((pos - origin).Magnitude / 220, 0, 0.35)
+        pos += Vector3.new(vel.X, 0, vel.Z) * lead
+    end
+    return pos
+end
+
+local function GetDotCFrame(base)
+    local char = LocalPlayer.Character
+    local cp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
+    if not cp then return base end
+    local nearest, bestD = nil, math.huge
+    for _, e in ipairs(AliveFolder:GetChildren()) do
+        if e ~= char and e:FindFirstChild("HumanoidRootPart") then
+            local d = (cp.Position - e.HumanoidRootPart.Position).Magnitude
+            if d < bestD then bestD = d; nearest = e end
+        end
+    end
+    if nearest then
+        return CFrame.lookAt(base.Position, nearest.HumanoidRootPart.Position + Vector3.new(0, 1.75, 0))
+    end
+    return base
+end
+
 local function ApplyCurveToCFrame(base, isClashSpam)
     if isClashSpam then
         return base
@@ -3630,20 +6469,7 @@ local function ApplyCurveToCFrame(base, isClashSpam)
     local curveType = config.curve_method or "camera"
     if curveType == "camera" then return base end
     if curveType == "dot" then
-        local char = LocalPlayer.Character
-        local cp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
-        if not cp then return base end
-        local nearest, bestD = nil, math.huge
-        for _, e in ipairs(AliveFolder:GetChildren()) do
-            if e ~= char and e:FindFirstChild("HumanoidRootPart") then
-                local d = (cp.Position - e.HumanoidRootPart.Position).Magnitude
-                if d < bestD then bestD = d; nearest = e end
-            end
-        end
-        if nearest then
-            return CFrame.lookAt(base.Position, nearest.HumanoidRootPart.Position + Vector3.new(0, 1.75, 0))
-        end
-        return base
+        return GetDotCFrame(base)
     end
     local r = CFrame.new()
     if curveType == "backwards" then r = CFrame.Angles(0, math.rad(180), 0)
@@ -3659,6 +6485,7 @@ Snapshot = {
     aim = {0, 0},
     curveCFrame = CFrame.new(),
     neutralCFrame = CFrame.new(),
+    dotCFrame = CFrame.new(),
     ping = 0,
 }
 local SNAP_INTERVAL = 1/30
@@ -3678,24 +6505,47 @@ local function RefreshSnapshot(now)
     if not cam then return end
     select_target_by_mouse()
     local baseCf = cam.CFrame
+    local vp = cam.ViewportSize
+    if config.aim_targeting == "mouse" then
+        local target, mouseX, mouseY, targetX, targetY = GetMouseTarget()
+        local targetPos = target and LeadTargetPosition(cam.CFrame.Position, target)
+        if targetPos then
+            baseCf = CFrame.lookAt(cam.CFrame.Position, targetPos)
+            if targetX and targetY then
+                Snapshot.aim = { targetX, targetY }
+            else
+                local aimPt = cam:WorldToScreenPoint(targetPos)
+                Snapshot.aim = { aimPt.X, aimPt.Y }
+            end
+        else
+            Snapshot.aim = { mouseX, mouseY }
+        end
+    else
+        Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
+    end
     Snapshot.neutralCFrame = baseCf
     Snapshot.curveCFrame = ApplyCurveToCFrame(baseCf, false)
-    local vp = cam.ViewportSize
-    Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
+    Snapshot.dotCFrame = GetDotCFrame(baseCf)
     table.clear(Snapshot.screenPositions)
     for _, c in ipairs(AliveFolder:GetChildren()) do
-        if c.PrimaryPart then
-            local pt, onScreen = cam:WorldToScreenPoint(c.PrimaryPart.Position)
-            if onScreen then Snapshot.screenPositions[c.Name] = pt end
+        local root = c:FindFirstChild("HumanoidRootPart") or c.PrimaryPart
+        if root then
+            Snapshot.screenPositions[c.Name] = cam:WorldToScreenPoint(root.Position)
+        end
+    end
+    for _, obj in ipairs(GetLobbyTrainingTargets()) do
+        local root = obj:IsA("BasePart") and obj or (obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart)
+        if root then
+            Snapshot.screenPositions[obj.Name] = cam:WorldToScreenPoint(root.Position)
         end
     end
 end
-VMaxTrack(RunService.PreSimulation:Connect(function() RefreshSnapshot(os.clock()) end))
+_G._417_refreshSnapshotNow = function()
+    Snapshot.cachedAt = 0
+    RefreshSnapshot(os.clock())
+end
+GrimeraTrack(RunService.PreSimulation:Connect(function() RefreshSnapshot(os.clock()) end))
 
-clashJitterTimer = 0
-nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
-origRightShoulderC0 = nil
-jitterActiveOffset = CFrame.new()
 local cachedInClash = false
 local lastClashCheck = 0
 
@@ -3733,12 +6583,17 @@ IsInClash = function()
     return false
 end
 
-local lastAnimTime = 0
-local ANIM_INTERVAL = 0.03
-
-function BallHelper.parry(forceNeutralNoCurve)
-    if isInLobby() then
-        if not hasBallAnywhere() then return end
+function BallHelper.parry(forceNeutralNoCurve, parryTypeOverride, spamFlag)
+    if _G._417_parryWindow then _G._417_parryWindow() end
+    if spamFlag == true then
+        local nowGate = os.clock()
+        if nowGate - (BallHelper.lobbyGateAt or 0) >= 0.05 then
+            BallHelper.lobbyGateAt = nowGate
+            BallHelper.lobbyGateOpen = not (isInLobby() and not hasBallAnywhere())
+        end
+        if not BallHelper.lobbyGateOpen then return false end
+    elseif isInLobby() and not hasBallAnywhere() then
+        return false
     end
     if config.animfix then
         local now = os.clock()
@@ -3747,180 +6602,146 @@ function BallHelper.parry(forceNeutralNoCurve)
             SpamParry_Animation()
         end
     end
+    local parryType = parryTypeOverride or config.parry_type_apm or "fireserver"
+    if parryType == "hardware (m/indev)" or parryType == "keyboard (m/indev)" then
+        if NativeParryReady() then
+            if parryType == "hardware (m/indev)" then
+                ParryHardware()
+            else
+                ParryKeyboard()
+            end
+            return true
+        end
+        return false
+    end
     local useNeutral = forceNeutralNoCurve or (spamActive and IsInClash())
-    local dirCFrame = useNeutral and Snapshot.neutralCFrame or Snapshot.curveCFrame
-    if not dirCFrame then return end
-    pcall(sendParry, dirCFrame, Snapshot.screenPositions, Snapshot.aim)
+    local dirCFrame
+    if useNeutral then
+        dirCFrame = (config.clash_dot and IsInClash()) and Snapshot.dotCFrame or Snapshot.neutralCFrame
+    else
+        dirCFrame = Snapshot.curveCFrame
+    end
+    if not dirCFrame then return false end
+    local ok, sent = pcall(sendParry, dirCFrame, Snapshot.screenPositions, Snapshot.aim, parryType, spamFlag == true)
+    return ok and sent == true
 end
 
 end
--- ==== parry engine (scoped: keeps the main chunk under Luau's 200-local limit) ====
-local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, VMaxFireAbility
+local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, GrimeraFireAbility
 do
 spamCPS = math.clamp((tonumber(config.spam_cps) or 480), 120, 2000)
-local SPAM_MAX_DT = 0.05
-local SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
-local SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
+local SPAM_MAX_CATCHUP = 0.055
+local SPAM_MAX_PER_FRAME = 10
 
 local PI = {
     targetRate = spamCPS,
     measuredRate = 0,
     integral = 0,
-    integralMin = -8000,
-    integralMax = 8000,
-    kp = 0.35,
-    ki = 0.06,
-    window = 0.05,
+    window = 0.25,
     windowTime = 0,
     windowFires = 0,
     effectiveRate = spamCPS,
 }
 
 resetPI = function()
+    if config.spam_ver == "bursts" then
+        SPAM_MAX_CATCHUP = 0.11
+        SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 20) + 6, 12, 120)
+    else
+        SPAM_MAX_CATCHUP = 0.055
+        SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 20) + 2, 8, 120)
+    end
     PI.targetRate = spamCPS
     PI.effectiveRate = spamCPS
     PI.integral = 0
     PI.measuredRate = 0
     PI.windowTime = 0
     PI.windowFires = 0
-    SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
-    SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
     SpamAcc = 0
+    local pryState = _G._417_pryState
+    if pryState then
+        pryState.tokens = 0
+        pryState.refillAt = 0
+        pryState.spamWindowAt = 0
+        pryState.spamWindowSent = 0
+        pryState.measuredCPS = 0
+    end
 end
+resetPI()
 
 local function SendParry()
-    return pcall(BallHelper.parry, true)
+    local ok, sent = pcall(BallHelper.parry, true, config.parry_type_apm, true)
+    return ok and sent == true
 end
-
-local function ApplyClashSwordJitter(dt)
-    local char = LocalPlayer.Character
-    if not char then return end
-    local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
-    local rightShoulder = torso and (torso:FindFirstChild("Right Shoulder") or torso:FindFirstChild("RightShoulder"))
-
-    local inClashSpam = spamActive and config.clash_sword_jitter and IsInClash()
-    if not inClashSpam then
-        if rightShoulder and origRightShoulderC0 then
-            rightShoulder.C0 = rightShoulder.C0:Lerp(origRightShoulderC0, math.clamp(dt * 14, 0, 1))
-        end
-        return
-    end
-
-    if rightShoulder and not origRightShoulderC0 then
-        origRightShoulderC0 = rightShoulder.C0
-    end
-
-    clashJitterTimer += dt
-    if clashJitterTimer >= nextClashJitterInterval then
-        clashJitterTimer = 0
-        nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
-
-        local yaw = math.rad(math.random(-14, 14))
-        local pitch = math.rad(math.random(-12, 12))
-        local roll = math.rad(math.random(-10, 10))
-        local microPos = Vector3.new(
-            (math.random() - 0.5) * 0.14,
-            (math.random() - 0.5) * 0.14,
-            (math.random() - 0.5) * 0.12
-        )
-        jitterActiveOffset = CFrame.new(microPos) * CFrame.Angles(pitch, yaw, roll)
-    end
-
-    if rightShoulder and origRightShoulderC0 then
-        local desired = origRightShoulderC0 * jitterActiveOffset
-        rightShoulder.C0 = rightShoulder.C0:Lerp(desired, math.clamp(dt * 18, 0, 1))
-    end
-end
-
-VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
-    origRightShoulderC0 = nil
-    jitterActiveOffset = CFrame.new()
-end))
 
 local hudUpdateAcc = 0
+local spamStats = { sent = 0, failed = 0 }
+_G._417_spamStats = spamStats
 
-VMaxTrack(RunService.Heartbeat:Connect(function(dt)
-    StepVisualAnimations(dt)
+GrimeraTrack(RunService.Heartbeat:Connect(function(dt)
+	StepVisualAnimations(dt)
 
-    local now = os.clock()
-    local safeDt = math.clamp(dt, 0, SPAM_MAX_DT)
-    local antiLagScale = AntiLagTick(dt)
+	local frameDt = math.clamp(dt, 0, 0.25)
+	local antiLagScale, antiLagCritical = AntiLagTick(dt)
 
-    ApplyClashSwordJitter(safeDt)
+	if spamActive and not antiLagCritical then
+		TriggerSpamAnimation(antiLagScale)
+	end
 
-    if not spamActive then
-        SpamAcc = 0
-        PI.integral = 0
-        PI.windowTime = 0
-        PI.windowFires = 0
-        liveMeasuredCPS = 0
-    else
-        if is_player_alive_and_in_alive() and LocalPlayer.Character and LocalPlayer.Character.PrimaryPart then
-            local activeTargetRate = PI.targetRate * antiLagScale
-            PI.windowTime = PI.windowTime + safeDt
-            if PI.windowTime >= PI.window then
-                local measured = PI.windowFires / PI.windowTime
-                PI.measuredRate = PI.measuredRate * 0.6 + measured * 0.4
-                local err = activeTargetRate - PI.measuredRate
-                PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
-                local correction = PI.kp * err + PI.ki * PI.integral
-                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.65)
-                PI.windowTime = 0
-                PI.windowFires = 0
-            end
+	if not spamActive then
+		SpamAcc = 0
+		PI.integral = 0
+		PI.windowTime = 0
+		PI.windowFires = 0
+		spamStats.sent = 0
+		spamStats.failed = 0
+	elseif antiLagCritical then
+		SpamAcc = 0
+		PI.integral = 0
+		PI.windowTime = 0
+		PI.windowFires = 0
+	else
+		local char = LocalPlayer.Character
+		if is_player_alive_and_in_alive() and char and char.PrimaryPart then
+			local activeTargetRate = math.max(PI.targetRate * antiLagScale, 20)
+			local interval = 1 / activeTargetRate
 
-            local interval = 1 / math.max(PI.effectiveRate, 1)
-            SpamAcc = SpamAcc + safeDt
-            local maxBurstAcc = interval * SPAM_MAX_BURST
-            if SpamAcc > maxBurstAcc then
-                SpamAcc = maxBurstAcc
-            end
+			SpamAcc = math.min(SpamAcc + frameDt, SPAM_MAX_CATCHUP)
+			local maxPerFrame = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale))
+			local fires = math.floor(SpamAcc / interval + 0.0001)
+			if fires > maxPerFrame then fires = maxPerFrame end
+			if fires > 0 then
+				SpamAcc = math.max(0, SpamAcc - fires * interval)
+				local sent = 0
+				for _ = 1, fires do
+					if SendParry() then sent = sent + 1 end
+				end
+				spamStats.sent = spamStats.sent + sent
+				spamStats.failed = spamStats.failed + (fires - sent)
+				PI.windowFires = PI.windowFires + sent
+			end
 
-            -- Scale frame fire budget smoothly during sustained clashes or elevated dt to prevent frame-time spikes
-            local clashThrottle = (antiLagScale < 1.0 or safeDt > 0.025) and 0.65 or 1.0
-            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashThrottle))
-            local fires = math.floor(SpamAcc / interval)
-            if fires > maxFrameFires then fires = maxFrameFires end
-            if fires > 0 then
-                SpamAcc = SpamAcc - fires * interval
-                if SpamAcc < 0 then SpamAcc = 0 end
-                PI.windowFires = PI.windowFires + fires
-                for _ = 1, fires do
-                    SendParry()
-                    cpsTail = (cpsTail % SPAM_RING_CAP) + 1
-                    if cpsCount == SPAM_RING_CAP then
-                        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
-                    else
-                        cpsCount += 1
-                    end
-                    realSpamTimestamps[cpsTail] = now
-                end
-            end
-        else
-            SpamAcc = 0
-        end
-    end
+			PI.windowTime = PI.windowTime + frameDt
+			if PI.windowTime >= PI.window then
+				PI.measuredRate = PI.windowFires / PI.windowTime
+				PI.effectiveRate = activeTargetRate
+				PI.windowTime = 0
+				PI.windowFires = 0
+			end
+		else
+			SpamAcc = 0
+		end
+	end
 
-    while cpsCount > 0 and (now - realSpamTimestamps[cpsHead]) > 1 do
-        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
-        cpsCount -= 1
-    end
-    liveMeasuredCPS = spamActive and cpsCount or 0
-
-    hudUpdateAcc += safeDt
-    if hudUpdateAcc >= 0.08 then
-        hudUpdateAcc = 0
-        if StatsFrame.Visible then
-            local pingRounded = math.floor(Snapshot.ping + 0.5)
-            StatsLabel.Text = string.format("Ping: %dms  |  CPS: %d", pingRounded, liveMeasuredCPS)
-        end
-        if SpeedFrame.Visible then
-            local speed = GetBallSpeed()
-            ballStats.current = math.floor(speed + 0.5)
-            if speed > ballStats.peak then ballStats.peak = math.floor(speed + 0.5) end
-            SpeedLabel.Text = string.format("%d (%d)", ballStats.current, ballStats.peak)
-        end
-    end
+	if SpeedFrame.Visible then
+		hudUpdateAcc += frameDt
+		if hudUpdateAcc >= 0.08 then
+			hudUpdateAcc = 0
+			UpdateBallSpeedHUD()
+		end
+	else
+		hudUpdateAcc = 0
+	end
 end))
 
 function BallHelper.ball_curved(ball)
@@ -3968,7 +6789,7 @@ local function GetEffectiveAccuracyValue()
     if config.random_accuracy_35_75 then
         local low = math.clamp(math.floor(tonumber(config.random_accuracy_min) or 35), 1, 100)
         local high = math.clamp(math.floor(tonumber(config.random_accuracy_max) or 75), 1, 100)
-        if low > high then low = high end
+        if low > high then low, high = high, low end
         if high <= low then
             _G._417_accRoll = low
             return low
@@ -3988,10 +6809,21 @@ end
 
 _G._417_getAcc = GetEffectiveAccuracyValue
 
+local function IsForcefieldShielded(character)
+    local root = character and character.PrimaryPart
+    if not root then return false end
+    return root:FindFirstChild("Shield") ~= nil or root:FindFirstChild("MaxShield") ~= nil
+end
+_G._417_isForcefieldShielded = IsForcefieldShielded
+
 parryActive = false
 parried_balls = setmetatable({}, { __mode = "k" })
 local tracked_balls = setmetatable({}, { __mode = "k" })
 local _reusableBalls = {}
+local dribblePreclickState = setmetatable({}, { __mode = "k" })
+local lastDribblePreclickAt = 0
+local DRIBBLE_PRECLICK_COOLDOWN = 0.6
+local DRIBBLE_PRECLICK_RANGE = 30
 
 local function collectRealBallsInto(out)
     table.clear(out)
@@ -4013,10 +6845,22 @@ local function collectRealBallsInto(out)
     return firstReal
 end
 
+local function GetBallTargetName(ball)
+    local whitelist = ball:FindFirstChild("CollisionWhitelist")
+    if whitelist and whitelist:IsA("ObjectValue") and whitelist.Value then
+        return whitelist.Value.Name
+    end
+    local target = ball:GetAttribute("target")
+    if type(target) == "string" and target ~= "" then
+        return target
+    end
+    return nil
+end
+
 local FallbackAbilityNames = {
     phantom = "Phantom",
-    sof = "Sword Of Fire",
-    sing = "Sing",
+    sof = "Slashes Of Fury",
+    sing = "Singularity",
     inf = "Infinity",
     tsunami = "Tsunami",
     fracture = "Fracture",
@@ -4039,17 +6883,17 @@ local FallbackAbilityNames = {
     quantumarena = "Quantum Arena",
 }
 
-local function VMaxNormalizeAbility(s2)
+local function GrimeraNormalizeAbility(s2)
     return tostring(s2 or ""):lower():gsub("[^%a]", "")
 end
 
 local FallbackAbilitySet = {}
 for short, full in pairs(FallbackAbilityNames) do
     FallbackAbilitySet[short] = true
-    FallbackAbilitySet[VMaxNormalizeAbility(full)] = true
+    FallbackAbilitySet[GrimeraNormalizeAbility(full)] = true
 end
 
-local function VMaxEquippedAbilityName()
+local function GrimeraEquippedAbilityName()
     local ability = LocalPlayer:GetAttribute("CurrentlyEquippedAbility")
     if not ability or ability == "" then
         ability = LocalPlayer:GetAttribute("EquippedAbility")
@@ -4058,15 +6902,15 @@ local function VMaxEquippedAbilityName()
 end
 
 local function MyEquippedAbilityQualifies()
-    local ability = VMaxEquippedAbilityName()
+    local ability = GrimeraEquippedAbilityName()
     if not ability or ability == "" then return false end
-    return FallbackAbilitySet[VMaxNormalizeAbility(ability)] == true
+    return FallbackAbilitySet[GrimeraNormalizeAbility(ability)] == true
 end
 
 local ABILITY_READY_MARGIN = 0.35
 local lastAbilityFire = 0
 local abilityFireSanitized = nil
-VMaxFireAbility = function()
+GrimeraFireAbility = function()
     if os.clock() - lastAbilityFire < 1 then return false end
     if not is_player_alive_and_in_alive() then return false end
     if not workspace:GetAttribute("GameActive") then return false end
@@ -4117,6 +6961,10 @@ local parryAttemptAt = setmetatable({}, { __mode = "k" })
 local ballPrevPos = setmetatable({}, { __mode = "k" })
 local ballPrevTime = setmetatable({}, { __mode = "k" })
 local ballMoveVel = setmetatable({}, { __mode = "k" })
+local ballAccRoll = setmetatable({}, { __mode = "k" })
+_G._417_resetAccRolls = function()
+    table.clear(ballAccRoll)
+end
 
 _G._417_cdGuard.getCooldownState = function()
     local cd = _G._417_cdGuard
@@ -4144,7 +6992,7 @@ _G._417_cdGuard.tryFallback = function(ball)
     if cd.handledBall == ball and now - cd.handledAt < 2 then return false end
     local lastSuccess = _G._417_parrySuccessAt
     if lastSuccess and now - lastSuccess < FALLBACK_SUCCESS_HOLD then return false end
-    if not VMaxFireAbility() then return false end
+    if not GrimeraFireAbility() then return false end
     cd.lastFallbackAt = now
     cd.failedAt = 0
     cd.handledBall = ball
@@ -4163,9 +7011,21 @@ local function onAutoParryHeartbeat()
     if not is_player_alive_and_in_alive() then return end
     local char = LocalPlayer.Character
     if not char or not char.PrimaryPart then return end
+    if IsForcefieldShielded(char) then
+        parryActive = false
+        table.clear(dribblePreclickState)
+        if cd then cd.failedAt = 0 end
+        return
+    end
 
     local realBall = collectRealBallsInto(_reusableBalls)
     if #_reusableBalls == 0 then return end
+    if _G._417_parryWindow then _G._417_parryWindow() end
+
+    local preclickEnabled = config.auto_parry and config.dribble_preclick
+    if not preclickEnabled then
+        table.clear(dribblePreclickState)
+    end
 
     local props = BallHelper.ball.properties
     local realBallTarget = realBall and realBall:GetAttribute("target")
@@ -4191,15 +7051,47 @@ local function onAutoParryHeartbeat()
             moveVel = ballMoveVel[ball] or Vector3.zero
             ballPrevPos[ball] = ballPosNow
             ballPrevTime[ball] = nowT
+            if preclickEnabled and not parried_balls[ball] and not parryActive
+                and ball:GetAttribute("DribbleActive") == true then
+                local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
+                local targetName = GetBallTargetName(ball)
+                if targetName ~= myName and (myPos - ballPos).Magnitude <= DRIBBLE_PRECLICK_RANGE then
+                    local preclick = dribblePreclickState[ball]
+                    if not preclick then
+                        preclick = {
+                            at = os.clock() + 0.05 + math.random() * 0.09,
+                            fired = false,
+                        }
+                        dribblePreclickState[ball] = preclick
+                    end
+                    if not preclick.fired and os.clock() >= preclick.at then
+                        local now = os.clock()
+                        if now - lastDribblePreclickAt >= DRIBBLE_PRECLICK_COOLDOWN then
+                            preclick.fired = true
+                            lastDribblePreclickAt = now
+                            BallHelper.parry(false, config.parry_type_ap)
+                        end
+                    end
+                elseif dribblePreclickState[ball] then
+                    dribblePreclickState[ball] = nil
+                end
+            elseif dribblePreclickState[ball] then
+                dribblePreclickState[ball] = nil
+            end
             if not tracked_balls[ball] then
                 tracked_balls[ball] = true
-                VMaxTrack(ball:GetAttributeChangedSignal("target"):Connect(function()
-                    parried_balls[ball] = nil
-                    parryActive = false
-                end))
-                VMaxTrack(ball.Destroying:Connect(function()
+                GrimeraTrack(ball:GetAttributeChangedSignal("target"):Connect(function()
                     parried_balls[ball] = nil
                     parryAttemptAt[ball] = nil
+                    ballAccRoll[ball] = nil
+                    dribblePreclickState[ball] = nil
+                    parryActive = false
+                end))
+                GrimeraTrack(ball.Destroying:Connect(function()
+                    parried_balls[ball] = nil
+                    parryAttemptAt[ball] = nil
+                    ballAccRoll[ball] = nil
+                    dribblePreclickState[ball] = nil
                     tracked_balls[ball] = nil
                     Ball_Zoomies_Cache[ball] = nil
                 end))
@@ -4231,7 +7123,11 @@ local function onAutoParryHeartbeat()
                     local maxTargetDistance = pingBase + math.max(rawSpeed / math.max(speedCoefficient * minPossibleMult, 0.35), 9.0)
 
                     if closingDot > 0.15 and (distance <= maxTargetDistance or predictedDist <= maxTargetDistance) then
-                        local rolledAcc = GetEffectiveAccuracyValue()
+                        local rolledAcc = ballAccRoll[ball]
+                        if not rolledAcc then
+                            rolledAcc = GetEffectiveAccuracyValue()
+                            ballAccRoll[ball] = rolledAcc
+                        end
                         local rolledMult = GetAccuracyMultiplier(rolledAcc)
                         local scaledAg = math.max(speedCoefficient * rolledMult, 0.35)
                         local targetDistance = pingBase + math.max(rawSpeed / scaledAg, 9.0)
@@ -4259,7 +7155,7 @@ local function onAutoParryHeartbeat()
                             _G._417_lastParryAt = os.clock()
                             if cd and cd.markAttempt then cd.markAttempt() end
                             parryAttemptAt[ball] = _G._417_lastParryAt
-                            BallHelper.parry(false)
+                            BallHelper.parry(false, config.parry_type_ap)
                             local token = os.clock()
                             task.delay(0.28, function()
                                 if os.clock() - token >= 0.28 then parryActive = false end
@@ -4310,7 +7206,7 @@ SetAutoParry = function(enabled, skipUiSync)
 
     if shouldRun then
         if not Connections.auto_parry then
-            Connections.auto_parry = VMaxTrack(RunService.PreSimulation:Connect(onAutoParryHeartbeat))
+            Connections.auto_parry = GrimeraTrack(RunService.PreSimulation:Connect(onAutoParryHeartbeat))
         end
     else
         if Connections.auto_parry then
@@ -4319,7 +7215,16 @@ SetAutoParry = function(enabled, skipUiSync)
         end
         parryActive = false
     end
+    if not skipUiSync and _G._417_apToggleState then
+        pcall(function()
+            if _G._417_apToggleState:get() ~= nextState then
+                _G._417_apToggleState:set(nextState)
+            end
+        end)
+    end
+    if _G._417_updateAPButton then _G._417_updateAPButton() end
 end
+_G._417_setAutoParry = SetAutoParry
 
 ToggleAutoParryFromKeybind = function()
     SetAutoParry(not config.auto_parry, false)
@@ -4327,7 +7232,6 @@ ToggleAutoParryFromKeybind = function()
 end
 end
 
--- ==== avatar + esp (scoped: keeps the main chunk under Luau's 200-local limit) ====
 local EnableAvatarSpoofer, DisableAvatarSpoofer, AbilityESP_Enable, AbilityESP_Disable
 do
 local AvatarSpooferState = { userId = nil, applied = false, connAdded = nil, connKillFeed = nil }
@@ -4354,17 +7258,18 @@ local function NormalizeUserId(value)
     return math.floor(n)
 end
 
-local function ApplyAvatar(character, userId)
+local function ApplyAvatar(character, userId, attributeName, suppressHat)
     userId = NormalizeUserId(userId)
     if not character or not userId then return end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
-    if character:GetAttribute("VMaxApplied") == userId then return end
-    character:SetAttribute("VMaxApplied", userId)
+    local attrName = attributeName or "GrimeraApplied"
+    if character:GetAttribute(attrName) == userId then return end
+    character:SetAttribute(attrName, userId)
     local ok, desc = pcall(function() return Players:GetHumanoidDescriptionFromUserId(userId) end)
-    if not ok or not desc then character:SetAttribute("VMaxApplied", nil) return end
+    if not ok or not desc then character:SetAttribute(attrName, nil) return end
     local ok2, model = pcall(function() return Players:CreateHumanoidModelFromDescription(desc, humanoid.RigType) end)
-    if not ok2 or not model then character:SetAttribute("VMaxApplied", nil) return end
+    if not ok2 or not model then character:SetAttribute(attrName, nil) return end
     for _, child in ipairs(character:GetChildren()) do
         if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") or child:IsA("CharacterMesh") then
             child:Destroy()
@@ -4417,11 +7322,14 @@ local function ApplyAvatar(character, userId)
     end
     model:Destroy()
     AvatarSpooferState.applied = true
-    if HatSpoofer.enabled and HatSpoofer.accessoryId then
+    if not suppressHat and HatSpoofer.enabled and HatSpoofer.accessoryId then
         task.defer(function()
             ApplyHatAccessory(character, HatSpoofer.accessoryId)
         end)
     end
+end
+_G._417_applyAvatarCore = function(character, userId, attributeName, suppressHat)
+    return ApplyAvatar(character, userId, attributeName, suppressHat)
 end
 
 EnableAvatarSpoofer = function(userId)
@@ -4435,13 +7343,13 @@ EnableAvatarSpoofer = function(userId)
         end
     end)
     if AvatarSpooferState.connAdded then AvatarSpooferState.connAdded:Disconnect() end
-    AvatarSpooferState.connAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(c)
+    AvatarSpooferState.connAdded = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(c)
         task.wait(0.5)
         if AvatarSpooferState.userId then ApplyAvatar(c, AvatarSpooferState.userId) end
     end))
     if AvatarSpooferState.connKillFeed then AvatarSpooferState.connKillFeed:Disconnect() end
     pcall(function()
-        AvatarSpooferState.connKillFeed = VMaxTrack(LocalPlayer.PlayerGui.KillFeed.Frame.ChildAdded:Connect(function(child)
+        AvatarSpooferState.connKillFeed = GrimeraTrack(LocalPlayer.PlayerGui.KillFeed.Frame.ChildAdded:Connect(function(child)
             local holder = child:FindFirstChild("Holder")
             if holder and holder:FindFirstChild("Left") then
                 local vec = holder.Left:FindFirstChild("Vector")
@@ -4451,7 +7359,7 @@ EnableAvatarSpoofer = function(userId)
     end)
 end
 
-DisableAvatarSpoofer = function()
+DisableAvatarSpoofer = function(immediate)
     local wasEnabled = AvatarSpooferState.userId ~= nil
     AvatarSpooferState.userId = nil
     AvatarSpooferState.applied = false
@@ -4466,14 +7374,778 @@ DisableAvatarSpoofer = function()
     if wasEnabled then
         local char = LocalPlayer.Character
         if char then
-            char:SetAttribute("VMaxApplied", nil)
+            char:SetAttribute("GrimeraApplied", nil)
+            if immediate then
+                pcall(ApplyAvatar, char, LocalPlayer.UserId)
+            else
+                task.spawn(function()
+                    task.wait(0.1)
+                    if LocalPlayer.Character then
+                        ApplyAvatar(LocalPlayer.Character, LocalPlayer.UserId)
+                    end
+                end)
+            end
+        end
+    end
+end
+RegisterCleanup(function()
+    DisableAvatarSpoofer(true)
+end)
+
+do
+local OthersAvatar = {
+    enabled = false,
+    userId = nil,
+    token = 0,
+    connAdded = nil,
+    connKillFeed = nil,
+    playerConns = setmetatable({}, { __mode = "k" }),
+}
+
+local function applyToCharacter(char, userId)
+    if not char or not userId or not char.Parent then return end
+    pcall(function()
+        _G._417_applyAvatarCore(char, userId, "GrimeraOtherApplied", true)
+    end)
+end
+
+local function watchPlayer(player)
+    if not player or player == LocalPlayer then return end
+    if not OthersAvatar.playerConns[player] then
+        OthersAvatar.playerConns[player] = GrimeraTrack(player.CharacterAdded:Connect(function(char)
+            task.wait(0.5)
+            if OthersAvatar.enabled and OthersAvatar.userId then
+                applyToCharacter(char, OthersAvatar.userId)
+            end
+        end))
+    end
+    local char = player.Character
+    if char then
+        task.spawn(function()
+            task.wait(0.3)
+            if OthersAvatar.enabled and OthersAvatar.userId and char.Parent then
+                applyToCharacter(char, OthersAvatar.userId)
+            end
+        end)
+    end
+end
+
+local function unwatchAll()
+    for player, conn in pairs(OthersAvatar.playerConns) do
+        pcall(function() conn:Disconnect() end)
+    end
+    OthersAvatar.playerConns = setmetatable({}, { __mode = "k" })
+end
+
+local function restoreAll()
+    local token = OthersAvatar.token
+    local epoch = _G._417_othersAvatarEpoch or 0
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local char = player.Character
+            if char:GetAttribute("GrimeraOtherApplied") then
+                char:SetAttribute("GrimeraOtherApplied", nil)
+                task.spawn(function()
+                    task.wait(0.05)
+                    if char.Parent and OthersAvatar.token == token and not OthersAvatar.enabled
+                        and (_G._417_othersAvatarEpoch or 0) == epoch then
+                        pcall(function()
+                            _G._417_applyAvatarCore(char, player.UserId, "GrimeraOtherApplied", true)
+                        end)
+                        char:SetAttribute("GrimeraOtherApplied", nil)
+                    end
+                end)
+            end
+        end
+    end
+end
+
+local function applyKillFeed(child)
+    if not OthersAvatar.enabled or not OthersAvatar.userId then return end
+    if config.avatar_spoofer then return end
+    local holder = child:FindFirstChild("Holder")
+    if holder and holder:FindFirstChild("Left") then
+        local vec = holder.Left:FindFirstChild("Vector")
+        if vec then
+            vec.Image = "rbxthumb://type=AvatarHeadShot&id=" .. OthersAvatar.userId .. "&w=100&h=100"
+        end
+    end
+end
+
+local function bindKillFeed()
+    if OthersAvatar.connKillFeed then
+        pcall(function() OthersAvatar.connKillFeed:Disconnect() end)
+        OthersAvatar.connKillFeed = nil
+    end
+    pcall(function()
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        if not pg then return end
+        local kf = pg:FindFirstChild("KillFeed")
+        if not kf then return end
+        local frame = kf:FindFirstChild("Frame")
+        if not frame then return end
+        OthersAvatar.connKillFeed = GrimeraTrack(frame.ChildAdded:Connect(applyKillFeed))
+    end)
+end
+
+EnableOthersAvatarSpoofer = function(userId)
+    userId = tonumber(userId)
+    if not userId or userId < 1 then return end
+    userId = math.floor(userId)
+    _G._417_othersAvatarEpoch = (_G._417_othersAvatarEpoch or 0) + 1
+    OthersAvatar.token += 1
+    OthersAvatar.enabled = true
+    OthersAvatar.userId = userId
+    if OthersAvatar.connAdded then
+        pcall(function() OthersAvatar.connAdded:Disconnect() end)
+        OthersAvatar.connAdded = nil
+    end
+    OthersAvatar.connAdded = GrimeraTrack(Players.PlayerAdded:Connect(watchPlayer))
+    for _, player in ipairs(Players:GetPlayers()) do
+        watchPlayer(player)
+    end
+    bindKillFeed()
+    task.spawn(function()
+        task.wait(0.4)
+        if not OthersAvatar.enabled or OthersAvatar.userId ~= userId then return end
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                applyToCharacter(player.Character, userId)
+            end
+        end
+    end)
+end
+
+DisableOthersAvatarSpoofer = function()
+    OthersAvatar.token += 1
+    OthersAvatar.enabled = false
+    OthersAvatar.userId = nil
+    if OthersAvatar.connAdded then
+        pcall(function() OthersAvatar.connAdded:Disconnect() end)
+        OthersAvatar.connAdded = nil
+    end
+    if OthersAvatar.connKillFeed then
+        pcall(function() OthersAvatar.connKillFeed:Disconnect() end)
+        OthersAvatar.connKillFeed = nil
+    end
+    unwatchAll()
+    restoreAll()
+end
+
+_G._417_othersAvatar = OthersAvatar
+_G._417_enableOthersAvatar = function(userId)
+    return EnableOthersAvatarSpoofer(userId)
+end
+_G._417_disableOthersAvatar = function()
+    return DisableOthersAvatarSpoofer()
+end
+RegisterCleanup(function()
+    DisableOthersAvatarSpoofer()
+end)
+end
+
+do
+    local UserSpoof = {
+        enabled = false,
+        spoofName = "",
+        realName = "",
+        realDisplay = "",
+        conns = {},
+        extraRoots = {},
+        labelConns = setmetatable({}, { __mode = "k" }),
+        destroyConns = setmetatable({}, { __mode = "k" }),
+        originals = setmetatable({}, { __mode = "k" }),
+        applied = setmetatable({}, { __mode = "k" }),
+        characterAddedConn = nil,
+        charDescConn = nil,
+        humConn = nil,
+        hum = nil,
+        humOriginal = nil,
+        applying = nil,
+        playerGui = nil,
+        coreGui = nil,
+        watchersActive = false,
+        othersEnabled = false,
+        othersName = "",
+        otherTokens = {},
+        otherPlayers = {},
+        otherCharConns = setmetatable({}, { __mode = "k" }),
+        otherHumConns = setmetatable({}, { __mode = "k" }),
+        otherHumOriginals = setmetatable({}, { __mode = "k" }),
+        playerConns = setmetatable({}, { __mode = "k" }),
+        playerAddedConn = nil,
+    }
+    _G._417_userSpoof = UserSpoof
+
+    local function sanitize(value)
+        local name = tostring(value or "")
+        name = name:gsub("^%s+", ""):gsub("%s+$", "")
+        name = name:gsub("^@+", "")
+        name = name:gsub("[%c<>]", "")
+        name = name:gsub("^%s+", ""):gsub("%s+$", "")
+        if #name > 20 then name = string.sub(name, 1, 20) end
+        return name
+    end
+
+    local function isOwnGui(obj)
+        local node = obj
+        while node do
+            local name = node.Name
+            if name == "Iris_Window" or name == "Grimera_Notifications" or name == "Grimera_Error"
+                or name == "Grimera_KeySystem" or name == "Grimera_spam_btn"
+                or name == "Grimera_ball_speed" or name == "Grimera_peptide_hud" or name == "Grimera_mobile_toggle" then
+                return true
+            end
+            node = node.Parent
+        end
+        return false
+    end
+
+    local function replaceToken(text, token, replacement)
+        if token == "" or replacement == "" then return text end
+        local init = 1
+        local parts = nil
+        while true do
+            local s, e = string.find(text, token, init, true)
+            if not s then break end
+            local before = s > 1 and string.sub(text, s - 1, s - 1) or ""
+            local after = e < #text and string.sub(text, e + 1, e + 1) or ""
+            local beforeOk = before == "" or not string.match(before, "[%w_]")
+            local afterOk = after == "" or not string.match(after, "[%w_]")
+            if beforeOk and afterOk then
+                parts = parts or {}
+                parts[#parts + 1] = string.sub(text, init, s - 1)
+                parts[#parts + 1] = replacement
+                init = e + 1
+            elseif parts then
+                parts[#parts + 1] = string.sub(text, init, e)
+                init = e + 1
+            else
+                init = e + 1
+            end
+        end
+        if not parts then return text end
+        parts[#parts + 1] = string.sub(text, init)
+        return table.concat(parts)
+    end
+
+    local function transform(text)
+        if type(text) ~= "string" or text == "" then return text end
+        if not UserSpoof.enabled and not UserSpoof.othersEnabled then return text end
+        local out = text
+        if UserSpoof.enabled then
+            if UserSpoof.realName ~= "" then
+                out = replaceToken(out, UserSpoof.realName, UserSpoof.spoofName)
+            end
+            if UserSpoof.realDisplay ~= "" and UserSpoof.realDisplay ~= UserSpoof.realName then
+                out = replaceToken(out, UserSpoof.realDisplay, UserSpoof.spoofName)
+            end
+        end
+        if UserSpoof.othersEnabled and UserSpoof.othersName ~= "" then
+            for _, entry in ipairs(UserSpoof.otherTokens) do
+                out = replaceToken(out, entry.token, entry.replacement)
+            end
+        end
+        return out
+    end
+
+    local function rebuildOtherTokens()
+        local tokens = {}
+        local seen = {}
+        local ownName, ownDisplay = LocalPlayer.Name, LocalPlayer.DisplayName
+        for player in pairs(UserSpoof.otherPlayers) do
+            for _, token in ipairs({ player.Name, player.DisplayName }) do
+                if type(token) == "string" and token ~= ""
+                    and token ~= ownName and token ~= ownDisplay
+                    and not seen[token] then
+                    seen[token] = true
+                    tokens[#tokens + 1] = { token = token, replacement = UserSpoof.othersName }
+                end
+            end
+        end
+        UserSpoof.otherTokens = tokens
+    end
+
+    local function applyLabel(label)
+        if (not UserSpoof.enabled and not UserSpoof.othersEnabled) or UserSpoof.applying == label then return end
+        if not label or not label.Parent then return end
+        if isOwnGui(label) then return end
+        local ok, current = pcall(function() return label.Text end)
+        if not ok or type(current) ~= "string" then return end
+        if UserSpoof.applied[label] == current then return end
+        local newText = transform(current)
+        if newText ~= current then
+            UserSpoof.originals[label] = current
+            UserSpoof.applied[label] = newText
+            UserSpoof.applying = label
+            pcall(function() label.Text = newText end)
+            UserSpoof.applying = nil
+        elseif UserSpoof.applied[label] and current ~= UserSpoof.applied[label] then
+            UserSpoof.originals[label] = nil
+            UserSpoof.applied[label] = nil
+        end
+    end
+
+    local function isNameLabel(label)
+        local lname = string.lower(label.Name)
+        return string.find(lname, "name", 1, true) ~= nil
+            or string.find(lname, "user", 1, true) ~= nil
+            or string.find(lname, "title", 1, true) ~= nil
+            or string.find(lname, "caller", 1, true) ~= nil
+            or string.find(lname, "host", 1, true) ~= nil
+            or string.find(lname, "owner", 1, true) ~= nil
+            or string.find(lname, "sender", 1, true) ~= nil
+            or string.find(lname, "recipient", 1, true) ~= nil
+    end
+
+    local function textMatches(label)
+        local ok, current = pcall(function() return label.Text end)
+        if not ok or type(current) ~= "string" or current == "" then return false end
+        if UserSpoof.realName ~= "" and string.find(current, UserSpoof.realName, 1, true) then return true end
+        if UserSpoof.realDisplay ~= "" and string.find(current, UserSpoof.realDisplay, 1, true) then return true end
+        return false
+    end
+
+    local function watchLabel(label, force)
+        if not label or not label.Parent then return end
+        if not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
+        if UserSpoof.labelConns[label] then
+            applyLabel(label)
+            return
+        end
+        if not force and not isNameLabel(label) and not textMatches(label) then return end
+        local ok, conn = pcall(function()
+            return label:GetPropertyChangedSignal("Text"):Connect(function()
+                applyLabel(label)
+            end)
+        end)
+        if not ok or not conn then return end
+        UserSpoof.labelConns[label] = conn
+        local ok2, destroyConn = pcall(function()
+            return label.Destroying:Connect(function()
+                local textConn = UserSpoof.labelConns[label]
+                if textConn then
+                    pcall(function() textConn:Disconnect() end)
+                    UserSpoof.labelConns[label] = nil
+                end
+                local destroy = UserSpoof.destroyConns[label]
+                if destroy then
+                    pcall(function() destroy:Disconnect() end)
+                    UserSpoof.destroyConns[label] = nil
+                end
+                UserSpoof.originals[label] = nil
+                UserSpoof.applied[label] = nil
+            end)
+        end)
+        if ok2 and destroyConn then
+            UserSpoof.destroyConns[label] = destroyConn
+        end
+        applyLabel(label)
+    end
+
+    local function sweep(root, force)
+        if not root then return end
+        local ok, descendants = pcall(function() return root:GetDescendants() end)
+        if not ok then return end
+        for _, obj in ipairs(descendants) do
+            watchLabel(obj, force)
+        end
+    end
+
+    local function connectRoot(root, force)
+        if not root then return end
+        sweep(root, force)
+        local ok, conn = pcall(function()
+            return root.DescendantAdded:Connect(function(obj)
+                watchLabel(obj, force)
+            end)
+        end)
+        if ok and conn then
+            UserSpoof.conns[#UserSpoof.conns + 1] = conn
+        end
+    end
+
+    local function applyHumanoid(hum)
+        if not UserSpoof.enabled or not hum then return end
+        if UserSpoof.humConn then
+            UserSpoof.humConn:Disconnect()
+            UserSpoof.humConn = nil
+        end
+        if UserSpoof.hum ~= hum then
+            UserSpoof.hum = hum
+            UserSpoof.humOriginal = hum.DisplayName
+        end
+        pcall(function() hum.DisplayName = UserSpoof.spoofName end)
+        UserSpoof.humConn = hum:GetPropertyChangedSignal("DisplayName"):Connect(function()
+            if UserSpoof.enabled and hum.DisplayName ~= UserSpoof.spoofName then
+                pcall(function() hum.DisplayName = UserSpoof.spoofName end)
+            end
+        end)
+    end
+
+    local function applyCharacter(char)
+        if not UserSpoof.enabled or not char then return end
+        if UserSpoof.charDescConn then
+            UserSpoof.charDescConn:Disconnect()
+            UserSpoof.charDescConn = nil
+        end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then applyHumanoid(hum) end
+        sweep(char, true)
+        UserSpoof.charDescConn = char.DescendantAdded:Connect(function(obj)
+            if obj:IsA("Humanoid") then
+                applyHumanoid(obj)
+            else
+                watchLabel(obj, true)
+            end
+        end)
+    end
+
+    local function connectWorkspaceRoots()
+        local function add(root)
+            if root then
+                UserSpoof.extraRoots[#UserSpoof.extraRoots + 1] = root
+                connectRoot(root)
+            end
+        end
+        add(workspace:FindFirstChild("Leaderboards"))
+        local spawn = workspace:FindFirstChild("Spawn")
+        add(spawn and spawn:FindFirstChild("Leaderboards"))
+    end
+
+    local function applyOtherHumanoid(hum)
+        if not UserSpoof.othersEnabled or not hum then return end
+        if UserSpoof.otherHumOriginals[hum] == nil then
+            UserSpoof.otherHumOriginals[hum] = hum.DisplayName
+        end
+        pcall(function() hum.DisplayName = UserSpoof.othersName end)
+        if not UserSpoof.otherHumConns[hum] then
+            UserSpoof.otherHumConns[hum] = GrimeraTrack(hum:GetPropertyChangedSignal("DisplayName"):Connect(function()
+                if UserSpoof.othersEnabled and hum.DisplayName ~= UserSpoof.othersName then
+                    pcall(function() hum.DisplayName = UserSpoof.othersName end)
+                end
+            end))
+        end
+    end
+
+    local function watchOtherCharacter(player, char)
+        if not char or UserSpoof.otherCharConns[char] then return end
+        local conns = {}
+        UserSpoof.otherCharConns[char] = conns
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then applyOtherHumanoid(hum) end
+        for _, obj in ipairs(char:GetDescendants()) do
+            if obj:IsA("Humanoid") then
+                applyOtherHumanoid(obj)
+            else
+                watchLabel(obj, true)
+            end
+        end
+        conns[#conns + 1] = GrimeraTrack(char.DescendantAdded:Connect(function(obj)
+            if obj:IsA("Humanoid") then
+                applyOtherHumanoid(obj)
+            else
+                watchLabel(obj, true)
+            end
+        end))
+        conns[#conns + 1] = GrimeraTrack(char.Destroying:Connect(function()
+            for _, conn in ipairs(conns) do
+                pcall(function() conn:Disconnect() end)
+            end
+            UserSpoof.otherCharConns[char] = nil
+        end))
+        sweep(char, true)
+    end
+
+    local function applyOtherCharacter(player, char)
+        if not UserSpoof.othersEnabled or not char or player == LocalPlayer then return end
+        watchOtherCharacter(player, char)
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then applyOtherHumanoid(hum) end
+    end
+
+    local function addOtherPlayer(player, skipSweep)
+        if not player or player == LocalPlayer then return end
+        if not UserSpoof.otherPlayers[player] then
+            UserSpoof.otherPlayers[player] = true
+            rebuildOtherTokens()
+        end
+        if not UserSpoof.othersEnabled then return end
+        if not UserSpoof.playerConns[player] then
+            UserSpoof.playerConns[player] = GrimeraTrack(player.CharacterAdded:Connect(function(char)
+                task.wait(0.1)
+                if UserSpoof.othersEnabled then
+                    applyOtherCharacter(player, char)
+                end
+            end))
+        end
+        if player.Character then
+            applyOtherCharacter(player, player.Character)
+        end
+        if not skipSweep then
+            sweep(UserSpoof.playerGui)
+            sweep(UserSpoof.coreGui)
+            for _, root in ipairs(UserSpoof.extraRoots) do
+                sweep(root)
+            end
+        end
+    end
+
+    local function restoreLabels()
+        for label, appliedText in pairs(UserSpoof.applied) do
+            if label and label.Parent then
+                local ok, current = pcall(function() return label.Text end)
+                if ok and current == appliedText then
+                    local original = UserSpoof.originals[label]
+                    if original then
+                        pcall(function() label.Text = original end)
+                    end
+                end
+            end
+        end
+        UserSpoof.originals = setmetatable({}, { __mode = "k" })
+        UserSpoof.applied = setmetatable({}, { __mode = "k" })
+    end
+
+    local function disconnectAll()
+        for _, conn in ipairs(UserSpoof.conns) do
+            pcall(function() conn:Disconnect() end)
+        end
+        UserSpoof.conns = {}
+        UserSpoof.extraRoots = {}
+        for _, conn in pairs(UserSpoof.labelConns) do
+            pcall(function() conn:Disconnect() end)
+        end
+        UserSpoof.labelConns = setmetatable({}, { __mode = "k" })
+        for _, conn in pairs(UserSpoof.destroyConns) do
+            pcall(function() conn:Disconnect() end)
+        end
+        UserSpoof.destroyConns = setmetatable({}, { __mode = "k" })
+        if UserSpoof.characterAddedConn then
+            pcall(function() UserSpoof.characterAddedConn:Disconnect() end)
+            UserSpoof.characterAddedConn = nil
+        end
+        if UserSpoof.charDescConn then
+            pcall(function() UserSpoof.charDescConn:Disconnect() end)
+            UserSpoof.charDescConn = nil
+        end
+        if UserSpoof.humConn then
+            pcall(function() UserSpoof.humConn:Disconnect() end)
+            UserSpoof.humConn = nil
+        end
+    end
+
+    local function sweepSharedRoots()
+        sweep(UserSpoof.playerGui)
+        sweep(UserSpoof.coreGui)
+        for _, root in ipairs(UserSpoof.extraRoots) do
+            sweep(root)
+        end
+    end
+
+    local function ensureWatchers()
+        if UserSpoof.watchersActive then return end
+        UserSpoof.watchersActive = true
+        UserSpoof.playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+        UserSpoof.coreGui = game:FindFirstChild("CoreGui")
+        if not UserSpoof.playerGui then
+            task.spawn(function()
+                local pg = LocalPlayer:WaitForChild("PlayerGui", 10)
+                if pg and UserSpoof.watchersActive then
+                    UserSpoof.playerGui = pg
+                    connectRoot(pg)
+                end
+            end)
+        else
+            connectRoot(UserSpoof.playerGui)
+        end
+        if UserSpoof.coreGui then connectRoot(UserSpoof.coreGui, true) end
+        connectWorkspaceRoots()
+        UserSpoof.characterAddedConn = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(char)
+            task.wait(0.1)
+            if UserSpoof.enabled then applyCharacter(char) end
+        end))
+        UserSpoof.playerAddedConn = GrimeraTrack(Players.PlayerAdded:Connect(function(player)
+            addOtherPlayer(player)
+        end))
+        for _, player in ipairs(Players:GetPlayers()) do
+            addOtherPlayer(player, true)
+        end
+    end
+
+    local function stopWatchers()
+        if not UserSpoof.watchersActive then return end
+        UserSpoof.watchersActive = false
+        disconnectAll()
+        if UserSpoof.playerAddedConn then
+            pcall(function() UserSpoof.playerAddedConn:Disconnect() end)
+            UserSpoof.playerAddedConn = nil
+        end
+        for char, conns in pairs(UserSpoof.otherCharConns) do
+            for _, conn in ipairs(conns) do
+                pcall(function() conn:Disconnect() end)
+            end
+            UserSpoof.otherCharConns[char] = nil
+        end
+        UserSpoof.otherCharConns = setmetatable({}, { __mode = "k" })
+        for player, conn in pairs(UserSpoof.playerConns) do
+            pcall(function() conn:Disconnect() end)
+        end
+        UserSpoof.playerConns = setmetatable({}, { __mode = "k" })
+        UserSpoof.playerGui = nil
+        UserSpoof.coreGui = nil
+    end
+
+    function UserSpoof.enable(name)
+        name = sanitize(name)
+        if name == "" then return false end
+        local same = UserSpoof.enabled and UserSpoof.spoofName == name
+        UserSpoof.enabled = true
+        UserSpoof.spoofName = name
+        UserSpoof.realName = LocalPlayer.Name
+        UserSpoof.realDisplay = LocalPlayer.DisplayName
+        ensureWatchers()
+        if not same then
+            restoreLabels()
+            sweepSharedRoots()
+            for player in pairs(UserSpoof.otherPlayers) do
+                if player.Character then sweep(player.Character, true) end
+            end
+        end
+        if LocalPlayer.Character then
             task.spawn(function()
                 task.wait(0.1)
-                if LocalPlayer.Character then
-                    ApplyAvatar(LocalPlayer.Character, LocalPlayer.UserId)
+                if UserSpoof.enabled and LocalPlayer.Character then
+                    applyCharacter(LocalPlayer.Character)
                 end
             end)
         end
+        return true
+    end
+
+    function UserSpoof.disable()
+        if not UserSpoof.enabled then return end
+        UserSpoof.enabled = false
+        UserSpoof.spoofName = ""
+        if UserSpoof.charDescConn then
+            pcall(function() UserSpoof.charDescConn:Disconnect() end)
+            UserSpoof.charDescConn = nil
+        end
+        if UserSpoof.humConn then
+            pcall(function() UserSpoof.humConn:Disconnect() end)
+            UserSpoof.humConn = nil
+        end
+        if UserSpoof.hum and UserSpoof.hum.Parent then
+            pcall(function()
+                UserSpoof.hum.DisplayName = UserSpoof.humOriginal or LocalPlayer.DisplayName
+            end)
+        end
+        UserSpoof.hum = nil
+        UserSpoof.humOriginal = nil
+        if UserSpoof.othersEnabled then
+            restoreLabels()
+            sweepSharedRoots()
+        else
+            stopWatchers()
+            restoreLabels()
+        end
+    end
+
+    function UserSpoof.enableOthers(name)
+        name = sanitize(name)
+        if name == "" then return false end
+        local same = UserSpoof.othersEnabled and UserSpoof.othersName == name
+        UserSpoof.othersEnabled = true
+        UserSpoof.othersName = name
+        ensureWatchers()
+        rebuildOtherTokens()
+        if not same then restoreLabels() end
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                addOtherPlayer(player, true)
+                if player.Character then
+                    applyOtherCharacter(player, player.Character)
+                end
+            end
+        end
+        sweepSharedRoots()
+        for player in pairs(UserSpoof.otherPlayers) do
+            if player.Character then
+                local hum = player.Character:FindFirstChildOfClass("Humanoid")
+                if hum then applyOtherHumanoid(hum) end
+                sweep(player.Character, true)
+            end
+        end
+        return true
+    end
+
+    function UserSpoof.disableOthers()
+        if not UserSpoof.othersEnabled then return end
+        UserSpoof.othersEnabled = false
+        UserSpoof.othersName = ""
+        for hum, original in pairs(UserSpoof.otherHumOriginals) do
+            if hum and hum.Parent then
+                pcall(function() hum.DisplayName = original end)
+            end
+        end
+        UserSpoof.otherHumOriginals = setmetatable({}, { __mode = "k" })
+        for hum, conn in pairs(UserSpoof.otherHumConns) do
+            pcall(function() conn:Disconnect() end)
+        end
+        UserSpoof.otherHumConns = setmetatable({}, { __mode = "k" })
+        for char, conns in pairs(UserSpoof.otherCharConns) do
+            for _, conn in ipairs(conns) do
+                pcall(function() conn:Disconnect() end)
+            end
+            UserSpoof.otherCharConns[char] = nil
+        end
+        UserSpoof.otherCharConns = setmetatable({}, { __mode = "k" })
+        for player, conn in pairs(UserSpoof.playerConns) do
+            pcall(function() conn:Disconnect() end)
+        end
+        UserSpoof.playerConns = setmetatable({}, { __mode = "k" })
+        UserSpoof.otherPlayers = {}
+        UserSpoof.otherTokens = {}
+        if UserSpoof.enabled then
+            restoreLabels()
+            sweepSharedRoots()
+            if LocalPlayer.Character then applyCharacter(LocalPlayer.Character) end
+            for _, player in ipairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character then
+                    sweep(player.Character, true)
+                end
+            end
+        else
+            stopWatchers()
+            restoreLabels()
+        end
+    end
+
+    function UserSpoof.uninstall()
+        UserSpoof.disableOthers()
+        UserSpoof.disable()
+        UserSpoof.realName = ""
+        UserSpoof.realDisplay = ""
+        UserSpoof.playerGui = nil
+        UserSpoof.coreGui = nil
+    end
+
+    SanitizeUsername = sanitize
+
+    EnableUsernameSpoofer = function(name)
+        return UserSpoof.enable(name)
+    end
+
+    DisableUsernameSpoofer = function()
+        UserSpoof.disable()
+    end
+
+    EnableOthersUsernameSpoofer = function(name)
+        return UserSpoof.enableOthers(name)
+    end
+
+    DisableOthersUsernameSpoofer = function()
+        UserSpoof.disableOthers()
     end
 end
 
@@ -4485,6 +8157,10 @@ local function Color3ToRGBString(color)
         math.floor(color.B * 255 + 0.5))
 end
 local ESP_RGB_STR = Color3ToRGBString(ESP_COLOR)
+local ABILITY_PASSIVE_RGB = Color3ToRGBString(Color3.fromRGB(210, 195, 198))
+local ABILITY_READY_RGB = ESP_RGB_STR
+local ABILITY_ACTIVE_RGB = Color3ToRGBString(RED_GLOW)
+local ABILITY_COUNTDOWN_RGB = Color3ToRGBString(Color3.fromRGB(220, 175, 180))
 
 local AbilityESP = {
     enabled = false,
@@ -4517,6 +8193,18 @@ local function TryRequireAbilities()
     return false
 end
 
+local function GetAbilityCooldownTotal(player, ability)
+    if not ability or ability == "" then return nil end
+    if not TryRequireAbilities() then return nil end
+    local getter = AbilityESP.abilitiesModule.getAbilityCooldown
+    if type(getter) ~= "function" then return nil end
+    local ok, value = pcall(getter, player, ability)
+    if ok and type(value) == "number" and value > 0 then
+        return value
+    end
+    return nil
+end
+
 local function CreateAbilityBillboard(player, character)
     if player == LocalPlayer then return end
     local head = character:FindFirstChild("Head") or character:WaitForChild("Head", 5)
@@ -4528,7 +8216,7 @@ local function CreateAbilityBillboard(player, character)
     end
     if existing and existing.gui then existing.gui:Destroy() end
     local bb = Instance.new("BillboardGui")
-    bb.Name = "VMax_AbilityESP"
+    bb.Name = "Grimera_AbilityESP"
     bb.Adornee = head
     bb.Size = UDim2.new(0, 320, 0, 26)
     bb.StudsOffset = Vector3.new(0, 3, 0)
@@ -4541,14 +8229,36 @@ local function CreateAbilityBillboard(player, character)
     label.BackgroundTransparency = 1
     label.TextColor3 = ESP_COLOR
     label.RichText = true
-    label.TextSize = 14
+    label.TextScaled = false
+    label.TextSize = 9
     label.Font = Enum.Font.ArialBold
     label.TextStrokeTransparency = 0.35
     label.TextStrokeColor3 = VANTA_BG
     label.Text = string.format('<font color="%s">%s</font>', ESP_RGB_STR, player.DisplayName)
     label.Parent = bb
 
-    AbilityESP.billboards[player] = { gui = bb, label = label, head = head }
+    local barTrack = Instance.new("Frame")
+    barTrack.Name = "CooldownTrack"
+    barTrack.AnchorPoint = Vector2.new(0, 1)
+    barTrack.Position = UDim2.new(0, 0, 1, 0)
+    barTrack.Size = UDim2.new(1, 0, 0, 3)
+    barTrack.BackgroundColor3 = VANTA_BG
+    barTrack.BackgroundTransparency = 0.2
+    barTrack.BorderSizePixel = 0
+    barTrack.Visible = false
+    barTrack.Parent = bb
+
+    local barFill = Instance.new("Frame")
+    barFill.Name = "CooldownFill"
+    barFill.Size = UDim2.new(0, 0, 1, 0)
+    barFill.BackgroundColor3 = RED_GLOW
+    barFill.BorderSizePixel = 0
+    barFill.Parent = barTrack
+
+    AbilityESP.billboards[player] = {
+        gui = bb, label = label, head = head, barTrack = barTrack, barFill = barFill,
+        ability = nil, activeStart = nil, activeTotal = nil, wasActive = false,
+    }
 end
 
 local function EnsureAbilityBillboard(player)
@@ -4565,11 +8275,12 @@ end
 local function UpdateAbilityBillboard(player, data)
     if player == LocalPlayer then return end
     local char = player.Character
+    local gui = data.gui
     if not char or not char.Parent or char.Parent ~= workspace.Alive then
-        data.gui.Enabled = false
+        if gui.Enabled then gui.Enabled = false end
         return
     end
-    data.gui.Enabled = AbilityESP.enabled
+    if gui.Enabled ~= AbilityESP.enabled then gui.Enabled = AbilityESP.enabled end
     if not AbilityESP.enabled then return end
 
     local ability = player:GetAttribute("CurrentlyEquippedAbility")
@@ -4577,44 +8288,107 @@ local function UpdateAbilityBillboard(player, data)
         ability = player:GetAttribute("EquippedAbility")
     end
     if not ability or ability == "" then
-        data.label.Text = string.format('<font color="%s">%s</font>', ESP_RGB_STR, player.DisplayName)
+        local labelText = string.format('<font color="%s">%s</font>', ESP_RGB_STR, player.DisplayName)
+        if data.lastLabel ~= labelText then
+            data.lastLabel = labelText
+            data.label.Text = labelText
+        end
+        if data.barTrack and data.barTrack.Visible then data.barTrack.Visible = false end
         return
     end
 
-    local status, color
-    if PassiveSet[ability] then
-        status = "Passive"
-        color = Color3.fromRGB(210, 195, 198)
-    elseif ChargeAbilities[ability] then
-        local ci = ChargeAbilities[ability]
-        local charges = char:GetAttribute(ci.ChargeAttr) or player:GetAttribute(ci.ChargeAttr) or 0
-        status = charges > 0 and "Ready" or "Empty"
-        color = charges > 0 and Color3.fromRGB(255, 255, 255) or RED_GLOW
-    elseif char:GetAttribute("AbilityActive") then
-        status = "ACTIVE"
-        color = RED_GLOW
-    else
-        local onCd = false
-        if TryRequireAbilities() and AbilityESP.abilitiesModule.getAbilityCooldown then
-            local ok, cd = pcall(function() return AbilityESP.abilitiesModule.getAbilityCooldown(player, ability) end)
-            if ok and cd and cd > 0 then onCd = true end
-        end
-        if onCd then
-            status = "CD"
-            color = Color3.fromRGB(220, 175, 180)
-        else
-            status = "Ready"
-            color = Color3.fromRGB(255, 255, 255)
+    local now = workspace:GetServerTimeNow()
+    local expiration = math.max(
+        tonumber(char:GetAttribute("CooldownExpiration")) or 0,
+        tonumber(player:GetAttribute("CooldownExpiration")) or 0
+    )
+    local remaining = math.max(expiration - now, 0)
+    local isActive = char:GetAttribute("AbilityActive") == true
+
+    if data.ability ~= ability then
+        data.ability = ability
+        data.activeStart = nil
+        data.activeTotal = nil
+        data.wasActive = isActive
+        data.total = nil
+        data.totalAt = 0
+    end
+    if isActive and not data.wasActive then
+        data.activeStart = now
+        data.activeTotal = GetAbilityCooldownTotal(player, ability)
+    end
+    data.wasActive = isActive
+    if data.activeStart and data.activeTotal and data.activeTotal > 0 then
+        local estimated = data.activeTotal - (now - data.activeStart)
+        if estimated <= 0 then
+            data.activeStart = nil
+            data.activeTotal = nil
+        elseif estimated > remaining then
+            remaining = estimated
         end
     end
 
-    local statusStr = Color3ToRGBString(color)
-    data.label.Text = string.format(
+    local status, statusRGB
+    if PassiveSet[ability] then
+        status = "Passive"
+        statusRGB = ABILITY_PASSIVE_RGB
+    elseif ChargeAbilities[ability] then
+        local ci = ChargeAbilities[ability]
+        local charges = char:GetAttribute(ci.ChargeAttr) or player:GetAttribute(ci.ChargeAttr) or 0
+        if charges > 0 then
+            status = "Ready"
+            statusRGB = ABILITY_READY_RGB
+        else
+            status = remaining > 0.05 and string.format("Empty %.1fs", remaining) or "Empty"
+            statusRGB = ABILITY_ACTIVE_RGB
+        end
+    elseif isActive then
+        status = remaining > 0.05 and string.format("ACTIVE %.1fs", remaining) or "ACTIVE"
+        statusRGB = ABILITY_ACTIVE_RGB
+    elseif remaining > 0.05 then
+        status = string.format("%.1fs", remaining)
+        statusRGB = ABILITY_COUNTDOWN_RGB
+    else
+        status = "Ready"
+        statusRGB = ABILITY_READY_RGB
+    end
+
+    local total = data.total
+    if not total or now - (data.totalAt or 0) > 2 then
+        data.totalAt = now
+        local refreshed = GetAbilityCooldownTotal(player, ability)
+        if refreshed then
+            data.total = refreshed
+            total = refreshed
+        end
+    end
+    total = total or data.activeTotal
+    local showBar = false
+    if not PassiveSet[ability] and not ChargeAbilities[ability] and remaining > 0.05 and total and total > 0.1 then
+        showBar = true
+        if data.barFill then
+            local progress = math.clamp(1 - remaining / total, 0, 1)
+            if math.abs(progress - (data.barProgress or -1)) >= 0.01 then
+                data.barProgress = progress
+                data.barFill.Size = UDim2.new(progress, 0, 1, 0)
+            end
+        end
+    end
+    if data.barTrack and data.barTrack.Visible ~= showBar then
+        data.barTrack.Visible = showBar
+        if not showBar then data.barProgress = nil end
+    end
+
+    local labelText = string.format(
         '<font color="%s">%s</font> [<font color="%s">%s</font> | <font color="%s">%s</font>]',
         ESP_RGB_STR, player.DisplayName,
         ESP_RGB_STR, ability,
-        statusStr, status
+        statusRGB, status
     )
+    if data.lastLabel ~= labelText then
+        data.lastLabel = labelText
+        data.label.Text = labelText
+    end
 end
 
 AbilityESP_Enable = function()
@@ -4627,10 +8401,10 @@ AbilityESP_Enable = function()
     end
     if AbilityESP.connAdded then AbilityESP.connAdded:Disconnect() AbilityESP.connAdded = nil end
     if AbilityESP.updateConn then AbilityESP.updateConn:Disconnect() end
-    AbilityESP.updateConn = VMaxTrack(RunService.Heartbeat:Connect(function()
+    AbilityESP.updateConn = GrimeraTrack(RunService.Heartbeat:Connect(function()
         if not AbilityESP.enabled then return end
         local now = os.clock()
-        if now - AbilityESP.lastUpdate < 0.30 then return end
+        if now - AbilityESP.lastUpdate < 0.10 then return end
         AbilityESP.lastUpdate = now
         for _, player in ipairs(Players:GetPlayers()) do
             if player ~= LocalPlayer then
@@ -4651,7 +8425,7 @@ AbilityESP_Disable = function()
     end
 end
 
-VMaxTrack(Players.PlayerRemoving:Connect(function(player)
+GrimeraTrack(Players.PlayerRemoving:Connect(function(player)
     if AbilityESP.billboards[player] then
         if AbilityESP.billboards[player].gui then AbilityESP.billboards[player].gui:Destroy() end
         AbilityESP.billboards[player] = nil
@@ -4659,30 +8433,38 @@ VMaxTrack(Players.PlayerRemoving:Connect(function(player)
 end))
 end
 
-local VMaxCurveOptions = { "camera", "dot", "backwards", "up", "down" }
-local VMaxKeybindCapture = nil
-local VMaxKeybindActiveState = nil
+local GrimeraCurveOptions = { "camera", "dot", "backwards", "up", "down" }
+local GrimeraAimTargetOptions = { "mouse", "camera" }
+local GrimeraClashCurveOptions = { "neutral", "dot" }
+local GrimeraParryTypeOptions = {
+    { "fireserver", "fireserver" },
+    { "remote (indev)", "remote (indev)" },
+    { "keyboard (m/indev)", "keyboard (m/indev)" },
+    { "hardware (m/indev)", "hardware (m/indev)" },
+}
+local GrimeraKeybindCapture = nil
+local GrimeraKeybindActiveState = nil
 
-local function VMaxBeginKeybindCapture(state, callback)
-    if VMaxKeybindActiveState and VMaxKeybindActiveState ~= state then
-        VMaxKeybindActiveState:set(false)
+local function GrimeraBeginKeybindCapture(state, callback)
+    if GrimeraKeybindActiveState and GrimeraKeybindActiveState ~= state then
+        GrimeraKeybindActiveState:set(false)
     end
-    VMaxKeybindActiveState = state
+    GrimeraKeybindActiveState = state
     state:set(true)
-    VMaxKeybindCapture = function(keyName)
+    GrimeraKeybindCapture = function(keyName)
         state:set(false)
-        VMaxKeybindActiveState = nil
+        GrimeraKeybindActiveState = nil
         if keyName ~= "Escape" then
             callback(keyName)
         end
     end
 end
 
-_G._417_input_conn = VMaxTrack(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if VMaxKeybindCapture then
+_G._417_input_conn = GrimeraTrack(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if GrimeraKeybindCapture then
         if input.UserInputType == Enum.UserInputType.Keyboard then
-            local callback = VMaxKeybindCapture
-            VMaxKeybindCapture = nil
+            local callback = GrimeraKeybindCapture
+            GrimeraKeybindCapture = nil
             callback(input.KeyCode.Name)
         end
         return
@@ -4700,31 +8482,46 @@ _G._417_input_conn = VMaxTrack(UserInputService.InputBegan:Connect(function(inpu
     end
 end))
 
-local function VMaxToggle(label, tbl, key, onChange, writeTable)
+local function GrimeraToggle(label, tbl, key, onChange, writeTable, saveNow)
     local state = Iris.TableState(tbl, key, function(value)
+        if writeTable ~= false then
+            tbl[key] = value
+        end
         if onChange then
             onChange(value)
         end
-        SaveConfig(false)
+        SaveConfig(saveNow == true)
         return writeTable ~= false
     end)
     Iris.Checkbox({ label }, { isChecked = state })
+    return state
 end
 
-local function VMaxInput(label, hint, tbl, key, onChange, writeTable)
+local function GrimeraInput(label, hint, tbl, key, onChange, writeTable, saveNow)
     local state = Iris.TableState(tbl, key, function(value)
         value = tostring(value or "")
+        if writeTable ~= false then
+            tbl[key] = value
+        end
         if onChange then
             onChange(value)
         end
-        SaveConfig(false)
+        SaveConfig(saveNow == true)
         return writeTable ~= false
     end)
     Iris.InputText({ label, hint }, { text = state })
 end
 
-local function VMaxKeybind(label, currentKey, onChanged)
-    if VMaxIsTouch then
+local function GrimeraSpoofToggle(label, tbl, key, onChange, writeTable)
+    return GrimeraToggle(label, tbl, key, onChange, writeTable, true)
+end
+
+local function GrimeraSpoofInput(label, hint, tbl, key, onChange, writeTable)
+    return GrimeraInput(label, hint, tbl, key, onChange, writeTable, true)
+end
+
+local function GrimeraKeybind(label, currentKey, onChanged)
+    if GrimeraIsTouch then
         local keyState = Iris.State(tostring(currentKey or ""))
         Iris.InputText({ label, "key name" }, { text = keyState })
         if keyState:changed() then
@@ -4762,17 +8559,17 @@ local function VMaxKeybind(label, currentKey, onChanged)
         text = label .. "   press a key..."
     end
     if Iris.Button({ text }).clicked() then
-        VMaxBeginKeybindCapture(listening, function(newKey)
+        GrimeraBeginKeybindCapture(listening, function(newKey)
             onChanged(newKey)
         end)
     end
 end
 
-function BuildVMaxUI()
+function BuildGrimeraUI()
     local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    local margin = VMaxIsTouch and 8 or 16
+    local margin = GrimeraIsTouch and 8 or 16
     local topInset = 0
-    if VMaxIsTouch then
+    if GrimeraIsTouch then
         pcall(function()
             topInset = game:GetService("GuiService"):GetGuiInset().Y
         end)
@@ -4780,30 +8577,90 @@ function BuildVMaxUI()
     local maxWidth = math.max(240, viewport.X - margin * 2)
     local maxHeight = math.max(200, viewport.Y - margin * 2)
     local targetWidth = math.min(430, maxWidth)
-    local targetHeight = math.clamp(viewport.Y * (VMaxIsTouch and 0.72 or 0.55), 320, 520)
+    local targetHeight = math.clamp(viewport.Y * (GrimeraIsTouch and 0.72 or 0.55), 320, 520)
     targetHeight = math.min(targetHeight, maxHeight)
-    local windowSize = Iris.State(Vector2.new(targetWidth, targetHeight))
-    local windowPos = Iris.State(Vector2.new(
-        math.max(margin, (viewport.X - targetWidth) * 0.5),
-        math.max(margin + topInset, (viewport.Y - targetHeight) * 0.5)
-    ))
+    local savedSize = CfgPos.decVec2(config.window_size)
+    local initWidth = targetWidth
+    local initHeight = targetHeight
+    if savedSize then
+        initWidth = math.clamp(savedSize.X, 220, maxWidth)
+        initHeight = math.clamp(savedSize.Y, 180, maxHeight)
+    end
+    local defaultPos = Vector2.new(
+        math.max(margin, (viewport.X - initWidth) * 0.5),
+        math.max(margin + topInset, (viewport.Y - initHeight) * 0.5)
+    )
+    local windowSize = Iris.State(Vector2.new(initWidth, initHeight))
+    local windowPos = Iris.State(CfgPos.decVec2(config.window_pos, defaultPos))
+    if not windowSize.__grimeraBound then
+        windowSize.__grimeraBound = true
+        windowSize:onChange(function(value)
+            local encoded = CfgPos.encVec2(value)
+            if encoded then
+                config.window_size = encoded
+                SaveConfig(false)
+            end
+        end)
+    end
+    if not windowPos.__grimeraBound then
+        windowPos.__grimeraBound = true
+        windowPos:onChange(function(value)
+            local encoded = CfgPos.encVec2(value)
+            if encoded then
+                config.window_pos = encoded
+                SaveConfig(false)
+            end
+        end)
+    end
     _G._417_windowSize = windowSize
     _G._417_windowPos = windowPos
 
-    local window = Iris.Window({ "Yarazen V Hybrid Evo" }, { size = windowSize, position = windowPos })
+    local window = Iris.Window({ "privgrimera" }, { size = windowSize, position = windowPos })
     if window and window.Instance then
-        _G._417_window = window.Instance
+        local windowInstance = window.Instance
+        _G._417_window = windowInstance
         _G._417_windowWidget = window
-        if VMaxIsTouch then
-            local container = window.Instance:FindFirstChild("WindowContainer", true)
-            if container and container:IsA("ScrollingFrame") then
-                container.ScrollingDirection = Enum.ScrollingDirection.Y
+        if _G._417_windowSetupInstance ~= windowInstance then
+            _G._417_windowSetupInstance = windowInstance
+            pcall(GrimeraSweepStaleUi, _configGen)
+            task.spawn(function()
+                local gen = _G._417_gen
+                local lastSize, lastPos = windowSize:get(), windowPos:get()
+                while _G._417_gen == gen and _G._417_window == windowInstance and windowInstance.Parent ~= nil do
+                    local size = windowSize:get()
+                    local pos = windowPos:get()
+                    local changed = false
+                    if size and size ~= lastSize then
+                        local encoded = CfgPos.encVec2(size)
+                        if encoded then
+                            config.window_size = encoded
+                            lastSize = size
+                            changed = true
+                        end
+                    end
+                    if pos and pos ~= lastPos then
+                        local encoded = CfgPos.encVec2(pos)
+                        if encoded then
+                            config.window_pos = encoded
+                            lastPos = pos
+                            changed = true
+                        end
+                    end
+                    if changed then SaveConfig(false) end
+                    task.wait(0.4)
+                end
+            end)
+            if GrimeraIsTouch then
+                local container = windowInstance:FindFirstChild("WindowContainer", true)
+                if container and container:IsA("ScrollingFrame") then
+                    container.ScrollingDirection = Enum.ScrollingDirection.Y
+                end
             end
         end
     end
-    VMaxApplyIrisBackground(window)
+    GrimeraApplyIrisBackground(window)
 
-    local function VMaxSliderBox(label, state, minValue, maxValue, format)
+    local function GrimeraSliderBox(label, state, minValue, maxValue, format)
         Iris.SameLine({ 4 })
             local slider = Iris.SliderNum({ label, 1, minValue, maxValue, format }, { number = state })
             local box = Iris.InputNum({ "", 1, minValue, maxValue, format, true }, { number = state })
@@ -4826,49 +8683,90 @@ function BuildVMaxUI()
 
     Iris.TabBar()
 
-    Iris.Tab({ "v-ap" })
+    Iris.Tab({ "ap" })
         Iris.SeparatorText({ "auto parry" })
-        VMaxToggle("auto-parry", config, "auto_parry", function(value)
+        local apToggleState = GrimeraToggle("ap", config, "auto_parry", function(value)
             SetAutoParry(value, true)
         end, false)
-        VMaxKeybind("auto-parry keybind", config.auto_parry_keybind, function(newKey)
+        _G._417_apToggleState = apToggleState
+        GrimeraToggle("mobile button", config, "show_ap", function(value)
+            if _G._417_setAPVisible then _G._417_setAPVisible(value) end
+        end)
+        GrimeraKeybind("ap keybind", config.auto_parry_keybind, function(newKey)
             config.auto_parry_keybind = newKey
             SaveConfig(false)
         end)
 
+        Iris.SeparatorText({ "parry type" })
+        local apParryTypeState = Iris.TableState(config, "parry_type_ap", function(value)
+            local name = tostring(value)
+            if name == "hardware" then name = "hardware (m/indev)" end
+            if name == "keyboard" then name = "keyboard (m/indev)" end
+            if name == "fireserver (indev)" then name = "fireserver" end
+            if name == "fireserver" or name == "remote (indev)" or name == "hardware (m/indev)" or name == "keyboard (m/indev)" then
+                config.parry_type_ap = name
+                SaveConfig(false)
+                return true
+            end
+            return false
+        end)
+        Iris.Combo({ "type" }, { index = apParryTypeState })
+            for _, option in ipairs(GrimeraParryTypeOptions) do
+                Iris.Selectable({ option[1], option[2] }, { index = apParryTypeState })
+            end
+        Iris.End()
+
+        Iris.SeparatorText({ "preclick" })
+        GrimeraToggle("dribble preclick", config, "dribble_preclick")
+
         Iris.SeparatorText({ "cooldown protection" })
-        VMaxToggle("cd protection", config, "cooldown_protection", function(value)
+        GrimeraToggle("cd prot", config, "cooldown_protection", function(value)
             config.cooldown_protection = value
             SetAutoParry(config.auto_parry, true)
         end)
 
         Iris.SeparatorText({ "aim" })
-        VMaxToggle("random accuracy", config, "random_accuracy_35_75")
-
-        local randomMinState = Iris.TableState(config, "random_accuracy_min", function(value)
-            config.random_accuracy_min = math.clamp(math.floor(tonumber(value) or 35), 1, 100)
-            SaveConfig(false)
-            return true
-        end)
-        VMaxSliderBox("random min", randomMinState, 1, 100, "%d%%")
-
-        local randomMaxState = Iris.TableState(config, "random_accuracy_max", function(value)
-            config.random_accuracy_max = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
-            SaveConfig(false)
-            return true
-        end)
-        VMaxSliderBox("random max", randomMaxState, 1, 100, "%d%%")
-
         local accuracyState = Iris.TableState(config, "accuracy", function(value)
             config.accuracy = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
             SaveConfig(false)
             return true
         end)
-        VMaxSliderBox("accuracy", accuracyState, 1, 100, "%d%%")
+        GrimeraSliderBox("accuracy", accuracyState, 1, 100, "%d%%")
+
+        GrimeraToggle("random accuracy", config, "random_accuracy_35_75", function()
+            if _G._417_resetAccRolls then _G._417_resetAccRolls() end
+        end)
+
+        local randomMinState, randomMaxState
+        randomMinState = Iris.TableState(config, "random_accuracy_min", function(value)
+            local v = math.clamp(math.floor(tonumber(value) or 35), 1, 100)
+            config.random_accuracy_min = v
+            if config.random_accuracy_max < v then
+                config.random_accuracy_max = v
+                if randomMaxState then randomMaxState:set(v) end
+            end
+            if _G._417_resetAccRolls then _G._417_resetAccRolls() end
+            SaveConfig(false)
+            return true
+        end)
+        GrimeraSliderBox("random min", randomMinState, 1, 100, "%d%%")
+
+        randomMaxState = Iris.TableState(config, "random_accuracy_max", function(value)
+            local v = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
+            config.random_accuracy_max = v
+            if config.random_accuracy_min > v then
+                config.random_accuracy_min = v
+                if randomMinState then randomMinState:set(v) end
+            end
+            if _G._417_resetAccRolls then _G._417_resetAccRolls() end
+            SaveConfig(false)
+            return true
+        end)
+        GrimeraSliderBox("random max", randomMaxState, 1, 100, "%d%%")
 
         local curveState = Iris.State(config.curve_method or "camera")
-        if not curveState.__vmaxBound then
-            curveState.__vmaxBound = true
+        if not curveState.__grimeraBound then
+            curveState.__grimeraBound = true
             curveState:onChange(function(value)
                 local name = tostring(value)
                 if name ~= "" then
@@ -4878,12 +8776,29 @@ function BuildVMaxUI()
             end)
         end
         Iris.Combo({ "curve" }, { index = curveState })
-            for _, name in ipairs(VMaxCurveOptions) do
+            for _, name in ipairs(GrimeraCurveOptions) do
                 Iris.Selectable({ name, name }, { index = curveState })
             end
         Iris.End()
 
-        VMaxToggle("anim fix", config, "animfix", function(value)
+        local aimTargetState = Iris.State(config.aim_targeting or "mouse")
+        if not aimTargetState.__grimeraBound then
+            aimTargetState.__grimeraBound = true
+            aimTargetState:onChange(function(value)
+                local name = tostring(value)
+                if name ~= "" then
+                    config.aim_targeting = name
+                    SaveConfig(false)
+                end
+            end)
+        end
+        Iris.Combo({ "target" }, { index = aimTargetState })
+            for _, name in ipairs(GrimeraAimTargetOptions) do
+                Iris.Selectable({ name, name }, { index = aimTargetState })
+            end
+        Iris.End()
+
+        GrimeraToggle("anim fix", config, "animfix", function(value)
             if not value then
                 ParryProcessing = false
                 ParryCooldownActive = false
@@ -4892,284 +8807,120 @@ function BuildVMaxUI()
         end)
     Iris.End()
 
-    Iris.Tab({ "v-apm" })
+    Iris.Tab({ "apm" })
         Iris.SeparatorText({ "spam" })
         local cpsState = Iris.TableState(config, "spam_cps", function(value)
-            spamCPS = math.clamp(math.floor((tonumber(value) or 480) + 0.5), 120, 2000)
+            local n = tonumber(value)
+            if not n then return false end
+            spamCPS = math.clamp(math.floor(n + 0.5), 120, 2000)
             config.spam_cps = spamCPS
             resetPI()
             SaveConfig(false)
             return false
         end)
-        VMaxSliderBox("spam cps", cpsState, 120, 2000, "%d CPS")
-        VMaxToggle("clash sword move", config, "clash_sword_jitter")
-        VMaxToggle("show spam button", config, "show_spam", function(value)
+        GrimeraSliderBox("cps", cpsState, 120, 2000, "%d CPS")
+        local spamVerState = Iris.State(config.spam_ver or "true spam")
+        if not spamVerState.__grimeraBound then
+            spamVerState.__grimeraBound = true
+            spamVerState:onChange(function(value)
+                local name = tostring(value)
+                if name ~= "true spam" and name ~= "bursts" then return end
+                config.spam_ver = name
+                resetPI()
+                SaveConfig(false)
+            end)
+        end
+        Iris.Combo({ "ver" }, { index = spamVerState })
+            for _, name in ipairs({ "true spam", "bursts" }) do
+                Iris.Selectable({ name, name }, { index = spamVerState })
+            end
+        Iris.End()
+        Iris.SeparatorText({ "parry type" })
+        local apmParryTypeState = Iris.TableState(config, "parry_type_apm", function(value)
+            local name = tostring(value)
+            if name == "hardware" then name = "hardware (m/indev)" end
+            if name == "keyboard" then name = "keyboard (m/indev)" end
+            if name == "fireserver (indev)" then name = "fireserver" end
+            if name == "fireserver" or name == "remote (indev)" or name == "hardware (m/indev)" or name == "keyboard (m/indev)" then
+                config.parry_type_apm = name
+                SaveConfig(false)
+                return true
+            end
+            return false
+        end)
+        Iris.Combo({ "type" }, { index = apmParryTypeState })
+            for _, option in ipairs(GrimeraParryTypeOptions) do
+                Iris.Selectable({ option[1], option[2] }, { index = apmParryTypeState })
+            end
+        Iris.End()
+        GrimeraToggle("sword legitimacy", config, "animfix", function(value)
+            if not value then
+                ParryProcessing = false
+                ParryCooldownActive = false
+                ParryLocked = false
+            end
+        end)
+        local clashCurveState = Iris.State(config.clash_dot and "dot" or "neutral")
+        if not clashCurveState.__grimeraBound then
+            clashCurveState.__grimeraBound = true
+            clashCurveState:onChange(function(value)
+                config.clash_dot = tostring(value) == "dot"
+                SaveConfig(false)
+            end)
+        end
+        Iris.Combo({ "curve" }, { index = clashCurveState })
+            for _, name in ipairs(GrimeraClashCurveOptions) do
+                Iris.Selectable({ name, name }, { index = clashCurveState })
+            end
+        Iris.End()
+        GrimeraToggle("mobile button", config, "show_spam", function(value)
             MainFrame.Visible = value
         end)
-        VMaxKeybind("manual spam keybind", config.spam_keybind, function(newKey)
+        GrimeraKeybind("spam keybind", config.spam_keybind, function(newKey)
             config.spam_keybind = newKey
             SaveConfig(false)
         end)
     Iris.End()
 
-    Iris.Tab({ "spoof" })
-        Iris.SeparatorText({ "hat accessory" })
-        VMaxToggle("equip hat accessory", config, "hat_spoofer", function(value)
+    Iris.Tab({ "blatant" })
+        Iris.SeparatorText({ "abilities" })
+        GrimeraToggle("no thunder dash cd", config, "thunder_nocd", function(value)
+            _G._417_setThunderNoCD(value)
+        end)
+        GrimeraToggle("no dash cd", config, "dash_nocd", function(value)
+            _G._417_setDashNoCD(value)
+        end)
+        GrimeraToggle("no super jump cd", config, "super_jump_nocd", function(value)
+            _G._417_setSuperJumpNoCD(value)
+        end)
+        Iris.SeparatorText({ "desync" })
+        GrimeraToggle("immortality (indev)", config, "immortality", function(value)
             if value then
-                EnableHatSpoofer(config.hat_accessory_id, true)
+                _G._417_startImmortality()
             else
-                DisableHatSpoofer()
+                _G._417_stopImmortality()
             end
         end)
-        local hatIdToken = 0
-        VMaxInput("hat accessory id", "Enter Accessory Asset ID...", config, "hat_accessory_id", function(value)
-            config.hat_accessory_id = value
-            if not config.hat_spoofer or value == "" then return end
-            hatIdToken = hatIdToken + 1
-            local token = hatIdToken
-            task.delay(0.7, function()
-                if hatIdToken == token and config.hat_spoofer and config.hat_accessory_id == value then
-                    EnableHatSpoofer(value, true)
-                end
-            end)
-        end)
-        if Iris.Button({ "equip / refresh hat now" }).clicked() then
-            if config.hat_accessory_id == "" then
-                Notify("Yarazen V Hybrid Evo", "Enter a Hat Accessory ID first.", 3)
-            else
-                config.hat_spoofer = true
-                EnableHatSpoofer(config.hat_accessory_id, true)
-                SaveConfig(false)
-            end
-        end
-        if Iris.Button({ "remove spoofed hats" }).clicked() then
-            DisableHatSpoofer()
-            SaveConfig(false)
-            Notify("Yarazen V Hybrid Evo", "Removed spoofed hat accessories.", 3)
-        end
-
-        local function ParseAvatarInput(value)
-            local str = tostring(value or ""):match("^%s*(.-)%s*$")
-            local digits = str:match("^%d+$") or str:match("users/(%d+)") or str:match("[?&]id=(%d+)")
-            return digits and tonumber(digits) or nil
-        end
-        Iris.SeparatorText({ "avatar" })
-        VMaxToggle("avatar spoofer", config, "avatar_spoofer", function(value)
-            if value then
-                local raw = tostring(config.avatar_id or ""):match("^%s*(.-)%s*$")
-                if raw ~= "" then
-                    local id = ParseAvatarInput(raw)
-                    if not id then
-                        task.spawn(function()
-                            local ok, resolved = pcall(function()
-                                return Players:GetUserIdFromNameAsync(raw)
-                            end)
-                            if ok and resolved then
-                                config.avatar_id = tostring(resolved)
-                                EnableAvatarSpoofer(resolved)
-                            else
-                                Notify("Yarazen V Hybrid Evo", "Could not resolve avatar id/name", 4)
-                            end
-                        end)
-                    else
-                        EnableAvatarSpoofer(id)
-                    end
-                else
-                    Notify("Yarazen V Hybrid Evo", "Enter avatar id/name first", 5)
-                end
-            else
-                DisableAvatarSpoofer()
-            end
-        end)
-        local avatarInputToken = 0
-        VMaxInput("avatar id / name", "123456789 or username", config, "avatar_id", function(value)
-            config.avatar_id = value
-            if not config.avatar_spoofer or value == "" then return end
-            avatarInputToken = avatarInputToken + 1
-            local token = avatarInputToken
-            task.delay(0.6, function()
-                if avatarInputToken ~= token or not config.avatar_spoofer or config.avatar_id ~= value then return end
-                local id = ParseAvatarInput(value)
-                if id then
-                    EnableAvatarSpoofer(id)
-                else
-                    local raw = tostring(value):match("^%s*(.-)%s*$")
-                    local ok, resolved = pcall(function()
-                        return Players:GetUserIdFromNameAsync(raw)
-                    end)
-                    if ok and resolved and avatarInputToken == token then
-                        config.avatar_id = tostring(resolved)
-                        EnableAvatarSpoofer(resolved)
-                    end
-                end
-            end)
-        end)
-
-        Iris.SeparatorText({ "device" })
-        local deviceProfileState = Iris.State(config.device_spoof or "Off")
-        if not deviceProfileState.__vmaxBound then
-            deviceProfileState.__vmaxBound = true
-            deviceProfileState:onChange(function(value)
+        local immortalModeLabel = (config.immortal_mode == "true") and "true orbit" or (config.immortal_mode or "circle")
+        local immortalModeState = Iris.State(immortalModeLabel)
+        if not immortalModeState.__grimeraBound then
+            immortalModeState.__grimeraBound = true
+            immortalModeState:onChange(function(value)
                 local name = tostring(value)
-                if name == "" then return end
-                config.device_spoof = name
-                config.device_spoofer = name ~= "Off"
+                local mode = (name == "true orbit") and "true" or name
+                if mode ~= "circle" and mode ~= "triangle" and mode ~= "true" then return end
+                config.immortal_mode = mode
+                if _G._417_setImmortalMode then _G._417_setImmortalMode(mode) end
                 SaveConfig(false)
-                EnableDeviceSpoofer(name)
             end)
         end
-        Iris.Combo({ "profile device" }, { index = deviceProfileState })
-            for _, name in ipairs({ "Off", "PC", "Phone", "Tablet", "Console" }) do
-                Iris.Selectable({ name, name }, { index = deviceProfileState })
+        Iris.Combo({ "pattern" }, { index = immortalModeState })
+            for _, name in ipairs({ "circle", "triangle", "true orbit" }) do
+                Iris.Selectable({ name, name }, { index = immortalModeState })
             end
         Iris.End()
-        if Iris.Button({ "set device & rejoin" }).clicked() then
-            if EnableDeviceSpoofer(config.device_spoof) then
-                if config.device_spoof == "Off" then
-                    Notify("Yarazen V Hybrid Evo", "Device spoof off. Rejoin to restore your real device.", 5)
-                else
-                    Notify("Yarazen V Hybrid Evo", "Others will see " .. config.device_spoof .. ". Rejoining now.", 4)
-                    task.delay(1.5, RejoinDeviceSpoofer)
-                end
-            else
-                Notify("Yarazen V Hybrid Evo", "Executor can't queue scripts, so the profile device won't change.", 5)
-            end
-        end
-
-        local deviceScreenState = Iris.State(config.device_screen or "Off")
-        if not deviceScreenState.__vmaxBound then
-            deviceScreenState.__vmaxBound = true
-            deviceScreenState:onChange(function(value)
-                local name = tostring(value)
-                if name == "" then return end
-                config.device_screen = name
-                SaveConfig(false)
-                SetDeviceScreen(name)
-            end)
-        end
-        Iris.Combo({ "screen layout" }, { index = deviceScreenState })
-            for _, name in ipairs({ "Off", "PC", "Phone", "Tablet", "Console" }) do
-                Iris.Selectable({ name, name }, { index = deviceScreenState })
-            end
-        Iris.End()
-        if Iris.Button({ "apply screen" }).clicked() then
-            SetDeviceScreen(config.device_screen)
-            if config.device_screen == "Off" then
-                Notify("Yarazen V Hybrid Evo", "Screen back to normal. Rejoin to fully clear the mobile layout.", 5)
-            else
-                Notify("Yarazen V Hybrid Evo", "Your screen now acts like " .. config.device_screen .. ".", 4)
-            end
-        end
-        local shownDevice = config.device_spoof ~= "Off" and config.device_spoof or "real"
-        local shownScreen = config.device_screen ~= "Off" and config.device_screen or "normal"
-        Iris.Text({ ("real: %s  |  profile: %s  |  screen: %s"):format(GetRealDevice(), shownDevice, shownScreen), true })
-        Iris.Text({ "profile needs a rejoin - screen is instant", true })
-
-        Iris.SeparatorText({ "winstreak" })
-        VMaxToggle("winstreak spoofer", config, "winstreak_spoofer", function(value)
-            if value then
-                EnableWinstreakSpoofer()
-            else
-                DisableWinstreakSpoofer()
-            end
-        end)
-        VMaxInput("winstreak value", "1", config, "spoof_winstreak", function(value)
-            if value == "" then
-                value = "1"
-            end
-            config.spoof_winstreak = value
-            if config.winstreak_spoofer then
-                pcall(UpdateWinstreakDisplay)
-            end
-        end, false)
-        if Iris.Button({ "force refresh winstreak" }).clicked() then
-            if config.winstreak_spoofer then
-                EnableWinstreakSpoofer()
-                Notify("Yarazen V Hybrid Evo", "Winstreak display refreshed.", 3)
-            else
-                Notify("Yarazen V Hybrid Evo", "Enable winstreak spoofer first.", 3)
-            end
-        end
-
-        Iris.SeparatorText({ "sword" })
-        VMaxToggle("sword changer", config, "sword_changer", function(value)
-            if value then
-                if config.sword_name ~= "" then
-                    EnableSwordChanger(config.sword_name)
-                else
-                    Notify("Yarazen V Hybrid Evo", "Enter a sword name first", 4)
-                end
-            else
-                DisableSwordChanger()
-            end
-        end)
-        local swordNameToken = 0
-        VMaxInput("sword name", "DualPrince...", config, "sword_name", function(value)
-            config.sword_name = value
-            if value == "" or not config.sword_changer then return end
-            swordNameToken = swordNameToken + 1
-            local token = swordNameToken
-            task.delay(0.6, function()
-                if swordNameToken == token and config.sword_changer and config.sword_name == value then
-                    EnableSwordChanger(value)
-                end
-            end)
-        end, false)
-        if Iris.Button({ "restore sword" }).clicked() then
-            task.spawn(RestoreSwordPose)
-            Notify("Yarazen V Hybrid Evo", "Sword position and animation restored.", 4)
-        end
-
-        Iris.SeparatorText({ "cosmetics" })
-        VMaxToggle("headless", config.optim, "headless", function(_)
-            if LocalPlayer.Character then
-                UpdateKorbloxHeadless(LocalPlayer.Character)
-            end
-        end)
-        VMaxToggle("korblox", config.optim, "korblox", function(_)
-            if LocalPlayer.Character then
-                UpdateKorbloxHeadless(LocalPlayer.Character)
-            end
-        end)
-    Iris.End()
-
-    Iris.Tab({ "opti" })
-        Iris.SeparatorText({ "performance" })
-        VMaxToggle("anti-lag", config.optim, "antiLag")
-        VMaxToggle("fps boost", config.optim, "fpsBoost", function(value)
-            ApplyFPSBoost(value)
-        end)
-        VMaxToggle("no render", config.optim, "noRender", function(value)
-            if value then
-                StartNoRender()
-            else
-                StopNoRender()
-            end
-        end)
-    Iris.End()
-
-    Iris.Tab({ "misc." })
-        Iris.SeparatorText({ "overlays" })
-        VMaxToggle("ball speed", config, "show_ball_speed", function(value)
-            SpeedFrame.Visible = value
-            if not value then
-                ballStats.peak = 0
-                ballStats.current = 0
-            end
-        end)
-        VMaxToggle("ping & cps tracker", config, "show_ping_cps", function(value)
-            StatsFrame.Visible = value
-        end)
-        VMaxToggle("ability esp", config, "ability_esp", function(value)
-            if value then
-                AbilityESP_Enable()
-            else
-                AbilityESP_Disable()
-            end
-        end)
-
         Iris.SeparatorText({ "peptide" })
-        VMaxToggle("peptide spam", config, "peptide_spam", function(value)
+        GrimeraToggle("peptide lag", config, "peptide_spam", function(value)
             if not value then
                 local wasRunning = PeptideRunning
                 PeptideRunning = false
@@ -5179,31 +8930,495 @@ function BuildVMaxUI()
             end
             UpdatePeptideHUD(value)
         end)
-        VMaxKeybind("lagging keybind", config.peptide_keybind, function(newKey)
+        GrimeraToggle("mobile button", config, "show_lagger", function(value)
+            UpdatePeptideHUD(nil, value)
+        end)
+        GrimeraKeybind("lag keybind", config.peptide_keybind, function(newKey)
             config.peptide_keybind = newKey
             SaveConfig(false)
         end)
     Iris.End()
 
-    Iris.End() -- TabBar
-    Iris.End() -- Window
+    Iris.Tab({ "opti" })
+        Iris.SeparatorText({ "performance" })
+        GrimeraToggle("spike guard", config.optim, "antiLag")
+        GrimeraToggle("no render", config.optim, "noRender", function(value)
+            if value then
+                StartNoRender()
+            else
+                StopNoRender()
+            end
+        end)
+    Iris.End()
+
+    Iris.Tab({ "vis" })
+        Iris.SeparatorText({ "overlays" })
+        GrimeraToggle("ball speed", config, "show_ball_speed", function(value)
+            SpeedFrame.Visible = value
+            if not value then
+                for _, row in pairs(BallSpeedRows) do
+                    row.frame:Destroy()
+                end
+                table.clear(BallSpeedRows)
+                table.clear(BallSpeedPeaks)
+            end
+        end)
+        GrimeraToggle("ability esp", config, "ability_esp", function(value)
+            if value then
+                AbilityESP_Enable()
+            else
+                AbilityESP_Disable()
+            end
+        end)
+    Iris.End()
+
+    Iris.Tab({ "spoof" })
+        Iris.SeparatorText({ "username" })
+        local usernameToggleState
+        usernameToggleState = GrimeraSpoofToggle("your username", config, "username_spoofer", function(value)
+            if value then
+                local name = SanitizeUsername(config.username_spoof)
+                if name == "" then
+                    Notify("privgrimera", "enter a username first.", 4)
+                    task.defer(function()
+                        if _G._417_gen ~= _configGen then return end
+                        if usernameToggleState then usernameToggleState:set(false) end
+                        config.username_spoofer = false
+                        SaveConfig(true)
+                    end)
+                    return
+                end
+                EnableUsernameSpoofer(name)
+            else
+                DisableUsernameSpoofer()
+            end
+        end)
+        local usernameInputToken = 0
+        GrimeraSpoofInput("", "username", config, "username_spoof", function(value)
+            config.username_spoof = value
+            if not config.username_spoofer then return end
+            usernameInputToken = usernameInputToken + 1
+            local token = usernameInputToken
+            task.delay(0.35, function()
+                if _G._417_gen ~= _configGen then return end
+                if usernameInputToken ~= token or not config.username_spoofer then return end
+                local name = SanitizeUsername(config.username_spoof)
+                if name ~= "" then
+                    EnableUsernameSpoofer(name)
+                else
+                    DisableUsernameSpoofer()
+                    config.username_spoofer = false
+                    if usernameToggleState then usernameToggleState:set(false) end
+                    SaveConfig(true)
+                end
+            end)
+        end)
+
+        local othersUsernameToggleState
+        othersUsernameToggleState = GrimeraSpoofToggle("others username", config, "others_username_spoofer", function(value)
+            if value then
+                local name = SanitizeUsername(config.others_username_spoof)
+                if name == "" then
+                    Notify("privgrimera", "enter an others username first.", 4)
+                    task.defer(function()
+                        if _G._417_gen ~= _configGen then return end
+                        if othersUsernameToggleState then othersUsernameToggleState:set(false) end
+                        config.others_username_spoofer = false
+                        SaveConfig(true)
+                    end)
+                    return
+                end
+                EnableOthersUsernameSpoofer(name)
+            else
+                DisableOthersUsernameSpoofer()
+            end
+        end)
+        local othersUsernameInputToken = 0
+        GrimeraSpoofInput("", "username", config, "others_username_spoof", function(value)
+            config.others_username_spoof = value
+            if not config.others_username_spoofer then return end
+            othersUsernameInputToken = othersUsernameInputToken + 1
+            local token = othersUsernameInputToken
+            task.delay(0.35, function()
+                if _G._417_gen ~= _configGen then return end
+                if othersUsernameInputToken ~= token or not config.others_username_spoofer then return end
+                local name = SanitizeUsername(config.others_username_spoof)
+                if name ~= "" then
+                    EnableOthersUsernameSpoofer(name)
+                else
+                    DisableOthersUsernameSpoofer()
+                    config.others_username_spoofer = false
+                    if othersUsernameToggleState then othersUsernameToggleState:set(false) end
+                    SaveConfig(true)
+                end
+            end)
+        end)
+
+        Iris.SeparatorText({ "hat accessory" })
+        GrimeraSpoofToggle("equip hat", config, "hat_spoofer", function(value)
+            if value then
+                EnableHatSpoofer(config.hat_accessory_id, true)
+            else
+                DisableHatSpoofer()
+            end
+        end)
+        local hatIdToken = 0
+        GrimeraSpoofInput("", "ID", config, "hat_accessory_id", function(value)
+            config.hat_accessory_id = value
+            if not config.hat_spoofer or value == "" then return end
+            hatIdToken = hatIdToken + 1
+            local token = hatIdToken
+            task.delay(0.7, function()
+                if _G._417_gen ~= _configGen then return end
+                if hatIdToken == token and config.hat_spoofer and config.hat_accessory_id == value then
+                    EnableHatSpoofer(value, true)
+                end
+            end)
+        end)
+        if Iris.Button({ "refresh" }).clicked() then
+            if config.hat_accessory_id == "" then
+                Notify("privgrimera", "enter a hat ID first.", 3)
+            else
+                config.hat_spoofer = true
+                EnableHatSpoofer(config.hat_accessory_id, true)
+                SaveConfig(true)
+            end
+        end
+        if Iris.Button({ "debug" }).clicked() then
+            DisableHatSpoofer()
+            config.hat_spoofer = false
+            SaveConfig(true)
+            Notify("privgrimera", "removed hats.", 3)
+        end
+
+        local function ParseAvatarInput(value)
+            local str = tostring(value or ""):match("^%s*(.-)%s*$")
+            local digits = str:match("^%d+$") or str:match("users/(%d+)") or str:match("[?&]id=(%d+)")
+            return digits and tonumber(digits) or nil
+        end
+        Iris.SeparatorText({ "avatar" })
+        GrimeraSpoofToggle("your avatar", config, "avatar_spoofer", function(value)
+            if value then
+                local raw = tostring(config.avatar_id or ""):match("^%s*(.-)%s*$")
+                if raw ~= "" then
+                    local id = ParseAvatarInput(raw)
+                    if not id then
+                        task.spawn(function()
+                            if _G._417_gen ~= _configGen then return end
+                            local ok, resolved = pcall(function()
+                                return Players:GetUserIdFromNameAsync(raw)
+                            end)
+                            if _G._417_gen ~= _configGen then return end
+                            if ok and resolved then
+                                config.avatar_id = tostring(resolved)
+                                SaveConfig(true)
+                                EnableAvatarSpoofer(resolved)
+                            else
+                                Notify("privgrimera", "could not resolve avatar id/name", 4)
+                            end
+                        end)
+                    else
+                        EnableAvatarSpoofer(id)
+                    end
+                else
+                    Notify("privgrimera", "enter avatar id/name first", 5)
+                end
+            else
+                DisableAvatarSpoofer()
+            end
+        end)
+        local avatarInputToken = 0
+        GrimeraSpoofInput("", "ID / username", config, "avatar_id", function(value)
+            config.avatar_id = value
+            if not config.avatar_spoofer or value == "" then return end
+            avatarInputToken = avatarInputToken + 1
+            local token = avatarInputToken
+            task.delay(0.6, function()
+                if _G._417_gen ~= _configGen then return end
+                if avatarInputToken ~= token or not config.avatar_spoofer or config.avatar_id ~= value then return end
+                local id = ParseAvatarInput(value)
+                if id then
+                    EnableAvatarSpoofer(id)
+                else
+                    local raw = tostring(value):match("^%s*(.-)%s*$")
+                    local ok, resolved = pcall(function()
+                        return Players:GetUserIdFromNameAsync(raw)
+                    end)
+                    if ok and resolved and avatarInputToken == token and _G._417_gen == _configGen then
+                        config.avatar_id = tostring(resolved)
+                        SaveConfig(true)
+                        EnableAvatarSpoofer(resolved)
+                    end
+                end
+            end)
+        end)
+
+        GrimeraSpoofToggle("others avatar", config, "others_avatar_spoofer", function(value)
+            if value then
+                local raw = tostring(config.others_avatar_id or ""):match("^%s*(.-)%s*$")
+                if raw ~= "" then
+                    local id = ParseAvatarInput(raw)
+                    if not id then
+                        task.spawn(function()
+                            if _G._417_gen ~= _configGen then return end
+                            local ok, resolved = pcall(function()
+                                return Players:GetUserIdFromNameAsync(raw)
+                            end)
+                            if _G._417_gen ~= _configGen then return end
+                            if ok and resolved then
+                                config.others_avatar_id = tostring(resolved)
+                                SaveConfig(true)
+                                EnableOthersAvatarSpoofer(resolved)
+                            else
+                                Notify("privgrimera", "could not resolve others avatar id/name", 4)
+                            end
+                        end)
+                    else
+                        EnableOthersAvatarSpoofer(id)
+                    end
+                else
+                    Notify("privgrimera", "enter others avatar id/name first", 5)
+                end
+            else
+                DisableOthersAvatarSpoofer()
+            end
+        end)
+        local othersAvatarInputToken = 0
+        GrimeraSpoofInput("", "ID / username", config, "others_avatar_id", function(value)
+            config.others_avatar_id = value
+            if not config.others_avatar_spoofer or value == "" then return end
+            othersAvatarInputToken = othersAvatarInputToken + 1
+            local token = othersAvatarInputToken
+            task.delay(0.6, function()
+                if _G._417_gen ~= _configGen then return end
+                if othersAvatarInputToken ~= token or not config.others_avatar_spoofer or config.others_avatar_id ~= value then return end
+                local id = ParseAvatarInput(value)
+                if id then
+                    EnableOthersAvatarSpoofer(id)
+                else
+                    local raw = tostring(value):match("^%s*(.-)%s*$")
+                    local ok, resolved = pcall(function()
+                        return Players:GetUserIdFromNameAsync(raw)
+                    end)
+                    if ok and resolved and othersAvatarInputToken == token and _G._417_gen == _configGen then
+                        config.others_avatar_id = tostring(resolved)
+                        SaveConfig(true)
+                        EnableOthersAvatarSpoofer(resolved)
+                    end
+                end
+            end)
+        end)
+
+        Iris.SeparatorText({ "device" })
+        local deviceProfileState = Iris.State(config.device_spoof or "Off")
+        if not deviceProfileState.__grimeraBound then
+            deviceProfileState.__grimeraBound = true
+            deviceProfileState:onChange(function(value)
+                local name = tostring(value)
+                if name == "" then return end
+                config.device_spoof = name
+                config.device_spoofer = name ~= "Off"
+                SaveConfig(true)
+                EnableDeviceSpoofer(name)
+            end)
+        end
+        Iris.Combo({ "device" }, { index = deviceProfileState })
+            for _, name in ipairs({ "Off", "PC", "Phone", "Tablet", "Console" }) do
+                Iris.Selectable({ name, name }, { index = deviceProfileState })
+            end
+        Iris.End()
+        if Iris.Button({ "set device & rejoin" }).clicked() then
+            if EnableDeviceSpoofer(config.device_spoof) then
+                if config.device_spoof == "Off" then
+                    Notify("privgrimera", "device spoof off. rejoin to restore your real device.", 5)
+                else
+                    Notify("privgrimera", "others will see " .. config.device_spoof .. ". rejoining now.", 4)
+                    task.delay(1.5, RejoinDeviceSpoofer)
+                end
+            else
+                Notify("privgrimera", "executor can't queue scripts, so the profile device won't change.", 5)
+            end
+        end
+
+        local deviceScreenState = Iris.State(config.device_screen or "Off")
+        if not deviceScreenState.__grimeraBound then
+            deviceScreenState.__grimeraBound = true
+            deviceScreenState:onChange(function(value)
+                local name = tostring(value)
+                if name == "" then return end
+                config.device_screen = name
+                SaveConfig(true)
+                SetDeviceScreen(name)
+            end)
+        end
+        Iris.Combo({ "screen" }, { index = deviceScreenState })
+            for _, name in ipairs({ "Off", "PC", "Phone", "Tablet", "Console" }) do
+                Iris.Selectable({ name, name }, { index = deviceScreenState })
+            end
+        Iris.End()
+        if Iris.Button({ "apply" }).clicked() then
+            SetDeviceScreen(config.device_screen)
+            if config.device_screen == "Off" then
+                Notify("privgrimera", "screen back to normal. rejoin to fully clear the mobile layout.", 5)
+            else
+                Notify("privgrimera", "your screen now acts like " .. config.device_screen .. ".", 4)
+            end
+        end
+        local shownDevice = config.device_spoof ~= "Off" and config.device_spoof or "real"
+        local shownScreen = config.device_screen ~= "Off" and config.device_screen or "normal"
+        Iris.Text({ ("real: %s  |  profile: %s  |  screen: %s"):format(GetRealDevice(), shownDevice, shownScreen), true })
+        Iris.Text({ "profile needs a rejoin - screen is instant", true })
+
+        Iris.SeparatorText({ "winstreak" })
+        GrimeraSpoofToggle("winstreak spoofer", config, "winstreak_spoofer", function(value)
+            if value then
+                EnableWinstreakSpoofer()
+            else
+                DisableWinstreakSpoofer()
+            end
+        end)
+        GrimeraSpoofInput("", "1007", config, "spoof_winstreak", function(value)
+            if value == "" then
+                value = "1007"
+            end
+            config.spoof_winstreak = value
+            if config.winstreak_spoofer then
+                pcall(UpdateWinstreakDisplay)
+            end
+        end, false)
+        if Iris.Button({ "debug" }).clicked() then
+            if config.winstreak_spoofer then
+                EnableWinstreakSpoofer()
+                Notify("privgrimera", "winstreak display refreshed.", 3)
+            else
+                Notify("privgrimera", "enable winstreak spoofer first.", 3)
+            end
+        end
+
+        Iris.SeparatorText({ "sword" })
+        GrimeraSpoofToggle("sword changer", config, "sword_changer", function(value)
+            if value then
+                if config.sword_name ~= "" then
+                    EnableSwordChanger(config.sword_name)
+                else
+                    Notify("privgrimera", "enter a sword name first", 4)
+                end
+            else
+                DisableSwordChanger()
+            end
+        end)
+        local swordNameToken = 0
+        GrimeraSpoofInput("", "Witch's Curse", config, "sword_name", function(value)
+            config.sword_name = value
+            if value == "" or not config.sword_changer then return end
+            swordNameToken = swordNameToken + 1
+            local token = swordNameToken
+            task.delay(0.6, function()
+                if _G._417_gen ~= _configGen then return end
+                if swordNameToken == token and config.sword_changer and config.sword_name == value then
+                    EnableSwordChanger(value)
+                end
+            end)
+        end, false)
+        if Iris.Button({ "debug" }).clicked() then
+            task.spawn(RestoreSwordPose)
+            Notify("privgrimera", "sword position and animation restored.", 4)
+        end
+
+        Iris.SeparatorText({ "explosion" })
+        local explosionToggle
+        explosionToggle = GrimeraSpoofToggle("explosion changer", config, "explosion_changer", function(value)
+            if value then
+                if config.explosion_name == "" then
+                    Notify("privgrimera", "enter an explosion name first", 4)
+                    explosionToggle:set(false)
+                elseif not EnableExplosionChanger(config.explosion_name) then
+                    Notify("privgrimera", "no explosion found with that name", 4)
+                    explosionToggle:set(false)
+                end
+            else
+                DisableExplosionChanger()
+            end
+        end)
+        local explosionNameToken = 0
+        GrimeraSpoofInput("", "Red Moon Katana Explosion", config, "explosion_name", function(value)
+            config.explosion_name = value
+            if value == "" or not config.explosion_changer then return end
+            explosionNameToken = explosionNameToken + 1
+            local token = explosionNameToken
+            task.delay(0.6, function()
+                if _G._417_gen ~= _configGen then return end
+                if explosionNameToken == token and config.explosion_changer and config.explosion_name == value then
+                    EnableExplosionChanger(value)
+                end
+            end)
+        end, false)
+        if Iris.Button({ "debug" }).clicked() then
+            if explosionToggle then
+                explosionToggle:set(false)
+            else
+                DisableExplosionChanger()
+            end
+            config.explosion_changer = false
+            SaveConfig(true)
+            Notify("privgrimera", "explosion restored.", 4)
+        end
+
+        Iris.SeparatorText({ "cosmetics" })
+        GrimeraSpoofToggle("headless", config.optim, "headless", function(_)
+            if LocalPlayer.Character then
+                UpdateKorbloxHeadless(LocalPlayer.Character)
+            end
+        end)
+        GrimeraSpoofToggle("korblox", config.optim, "korblox", function(_)
+            if LocalPlayer.Character then
+                UpdateKorbloxHeadless(LocalPlayer.Character)
+            end
+        end)
+    Iris.End()
+
+    Iris.End()
+    Iris.End()
 end
 
 task.defer(function()
-    if config.auto_parry then SetAutoParry(true, false) end
+    if _G._417_gen ~= _configGen then return end
+    SetAutoParry(config.auto_parry, false)
+    if config.thunder_nocd then _G._417_setThunderNoCD(true) end
+    if config.dash_nocd then _G._417_setDashNoCD(true) end
+    if config.super_jump_nocd then _G._417_setSuperJumpNoCD(true) end
+    if config.immortality then _G._417_startImmortality() end
     if config.optim.noRender then StartNoRender() end
-    if config.optim.fpsBoost then ApplyFPSBoost(true) end
     if config.show_ball_speed then SpeedFrame.Visible = true end
-    if config.show_ping_cps ~= false then StatsFrame.Visible = true end
     if config.winstreak_spoofer then EnableWinstreakSpoofer() end
+    if config.username_spoofer then
+        local name = SanitizeUsername(config.username_spoof)
+        if name ~= "" then
+            EnableUsernameSpoofer(name)
+        else
+            config.username_spoofer = false
+            SaveConfig(true)
+        end
+    end
+    if config.others_username_spoofer then
+        local name = SanitizeUsername(config.others_username_spoof)
+        if name ~= "" then
+            EnableOthersUsernameSpoofer(name)
+        else
+            config.others_username_spoofer = false
+            SaveConfig(true)
+        end
+    end
     task.spawn(function()
         task.wait(1)
+        if _G._417_gen ~= _configGen then return end
         EnableDeviceSpoofer(config.device_spoof)
     end)
     if config.device_screen ~= "Off" then
         task.spawn(function()
             task.wait(1)
             for _ = 1, 20 do
+                if _G._417_gen ~= _configGen then return end
                 if SetDeviceScreen(config.device_screen) then return end
                 task.wait(0.5)
             end
@@ -5212,11 +9427,20 @@ task.defer(function()
     if config.sword_changer and config.sword_name ~= "" then
         task.spawn(function()
             task.wait(0.8)
+            if _G._417_gen ~= _configGen then return end
             EnableSwordChanger(config.sword_name)
+        end)
+    end
+    if config.explosion_changer and config.explosion_name ~= "" then
+        task.spawn(function()
+            task.wait(0.8)
+            if _G._417_gen ~= _configGen then return end
+            EnableExplosionChanger(config.explosion_name)
         end)
     end
     if config.avatar_spoofer and config.avatar_id ~= "" then
         task.spawn(function()
+            if _G._417_gen ~= _configGen then return end
             local raw = tostring(config.avatar_id):match("^%s*(.-)%s*$")
             local digits = raw:match("^%d+$") or raw:match("users/(%d+)") or raw:match("[?&]id=(%d+)")
             local id = digits and tonumber(digits) or nil
@@ -5224,17 +9448,38 @@ task.defer(function()
                 local ok, resolved = pcall(function()
                     return Players:GetUserIdFromNameAsync(raw)
                 end)
-                if ok and resolved then
+                if ok and resolved and _G._417_gen == _configGen then
                     config.avatar_id = tostring(resolved)
+                    SaveConfig(true)
                     id = resolved
                 end
             end
             if id then EnableAvatarSpoofer(id) end
         end)
     end
+    if config.others_avatar_spoofer and config.others_avatar_id ~= "" then
+        task.spawn(function()
+            if _G._417_gen ~= _configGen then return end
+            local raw = tostring(config.others_avatar_id):match("^%s*(.-)%s*$")
+            local digits = raw:match("^%d+$") or raw:match("users/(%d+)") or raw:match("[?&]id=(%d+)")
+            local id = digits and tonumber(digits) or nil
+            if not id then
+                local ok, resolved = pcall(function()
+                    return Players:GetUserIdFromNameAsync(raw)
+                end)
+                if ok and resolved and _G._417_gen == _configGen then
+                    config.others_avatar_id = tostring(resolved)
+                    SaveConfig(true)
+                    id = resolved
+                end
+            end
+            if id then EnableOthersAvatarSpoofer(id) end
+        end)
+    end
     if config.hat_spoofer and config.hat_accessory_id ~= "" then
         task.spawn(function()
             task.wait(0.6)
+            if _G._417_gen ~= _configGen then return end
             EnableHatSpoofer(config.hat_accessory_id, false)
         end)
     end
@@ -5242,9 +9487,10 @@ task.defer(function()
 end)
 
 pcall(function()
-    VMaxTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(function(_, parrier)
+    GrimeraTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(_G._417_guardCallback("ParrySuccessAll AP", function(_, parrier)
         if isInLobby() then return end
         if not is_player_alive_and_in_alive() then return end
+        if _G._417_isForcefieldShielded and _G._417_isForcefieldShielded(LocalPlayer.Character) then return end
         if parrier and parrier.Parent and parrier.Parent ~= LocalPlayer.Character then
             if parrier.Parent.Parent ~= workspace.Alive then return end
         end
@@ -5262,12 +9508,12 @@ pcall(function()
                 _G._417_lastParryAt = os.clock()
                 local cd = _G._417_cdGuard
                 if cd and cd.markAttempt then cd.markAttempt() end
-                BallHelper.parry(false)
+                BallHelper.parry(false, config.parry_type_ap)
             end
         end
-    end))
+    end)))
 
-    VMaxTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(function(_, parrier)
+    GrimeraTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(_G._417_guardCallback("ParrySuccessAll tracker", function(_, parrier)
         if isInLobby() then return end
         local myHrp = LocalPlayer.Character and LocalPlayer.Character.PrimaryPart
         if not myHrp then return end
@@ -5298,10 +9544,10 @@ pcall(function()
         if parrier ~= myHrp and distance > minDistance then
             BallHelper.ball.properties.curving = os.clock()
         end
-    end))
+    end)))
 end)
 
-VMaxTrack(BallsFolder.ChildRemoved:Connect(function()
+GrimeraTrack(BallsFolder.ChildRemoved:Connect(function()
     CurrentTarget = nil
     parried_balls = setmetatable({}, { __mode = "k" })
     parryActive = false
@@ -5310,7 +9556,7 @@ end))
 
 task.defer(function()
     if cachedTrainingBalls then
-        VMaxTrack(cachedTrainingBalls.ChildRemoved:Connect(function() CurrentTarget = nil end))
+        GrimeraTrack(cachedTrainingBalls.ChildRemoved:Connect(function() CurrentTarget = nil end))
     end
 end)
 
@@ -5318,14 +9564,14 @@ spamActive = config.manual_spam or false
 resetPI()
 SetButtonActive(spamActive, StatusBtn, StatusLabel)
 StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
-MakeDraggable(MainFrame, nil, StatusBtn, ToggleSpam)
+MakeDraggable(MainFrame, CfgPos.saver("hud_spam_pos"), StatusBtn, ToggleSpam)
 
 task.spawn(function()
     task.wait(1.2)
-    Notify("Yarazen V Hybrid Evo", "Yarazen V Hybrid Evo Active.", 8)
+    Notify("privgrimera", "grimera active.", 8)
 end)
 
-local function VMaxApplyViewportLayout()
+local function GrimeraApplyViewportLayout()
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize
     if not vp then return end
@@ -5342,7 +9588,7 @@ local function VMaxApplyViewportLayout()
     local keepX = math.min(96, w)
     local keepY = math.min(48, h)
     local topInset = 8
-    if VMaxIsTouch then
+    if GrimeraIsTouch then
         pcall(function()
             topInset = math.max(topInset, game:GetService("GuiService"):GetGuiInset().Y + 8)
         end)
@@ -5357,24 +9603,24 @@ local function VMaxApplyViewportLayout()
         posState:set(Vector2.new(x, y))
     end
 end
-_G._417_applyViewport = VMaxApplyViewportLayout
+_G._417_applyViewport = GrimeraApplyViewportLayout
 
 do
     local function bindViewport()
         local cam = workspace.CurrentCamera
         if not cam then return end
-        VMaxTrack(cam:GetPropertyChangedSignal("ViewportSize"):Connect(VMaxApplyViewportLayout))
+        GrimeraTrack(cam:GetPropertyChangedSignal("ViewportSize"):Connect(GrimeraApplyViewportLayout))
     end
     bindViewport()
-    VMaxTrack(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport))
-    task.delay(1.5, VMaxApplyViewportLayout)
+    GrimeraTrack(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport))
+    task.delay(1.5, GrimeraApplyViewportLayout)
 end
 
-if VMaxIsTouch then
+if GrimeraIsTouch then
     do
         local host = game:FindFirstChild("CoreGui") or LocalPlayer:WaitForChild("PlayerGui")
         local gui = Instance.new("ScreenGui")
-        gui.Name = "VMax_mobile_toggle"
+        gui.Name = "Grimera_mobile_toggle"
         gui.ResetOnSpawn = false
         gui.IgnoreGuiInset = true
         gui.DisplayOrder = 1001
@@ -5382,9 +9628,9 @@ if VMaxIsTouch then
         gui.Parent = host
 
         local btn = Instance.new("TextButton")
-        btn.Name = "VMaxMenuButton"
+        btn.Name = "GrimeraMenuButton"
         btn.Size = UDim2.fromOffset(60, 60)
-        btn.Position = UDim2.new(1, -76, 0, 94)
+        btn.Position = CfgPos.decUDim2(config.hud_mobile_pos, UDim2.new(1, -76, 0, 94))
         btn.BackgroundColor3 = VANTA_CARD
         btn.BackgroundTransparency = 0.08
         btn.BorderSizePixel = 0
@@ -5405,7 +9651,7 @@ if VMaxIsTouch then
         stroke.Transparency = 0.15
         stroke.Parent = btn
 
-        MakeDraggable(btn, nil, nil, function()
+        MakeDraggable(btn, CfgPos.saver("hud_mobile_pos"), nil, function()
             local widget = _G._417_windowWidget
             if widget and widget.state and widget.state.isOpened then
                 widget.state.isOpened:set(not widget.state.isOpened:get())
