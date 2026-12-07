@@ -1888,7 +1888,6 @@ local function GrimeraLoadIris()
         error("this executor has no loadstring, which Iris needs", 0)
     end
 
-    print("[grimera] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
 
     local sources = {}
     local remaining = #IRIS_MODULES
@@ -1928,7 +1927,6 @@ local function GrimeraLoadIris()
     if #missing > 0 then
         error("could not download Iris from any mirror (" .. table.concat(missing, ", ") .. ")", 0)
     end
-    print("[grimera] Iris downloaded, compiling")
 
     local function ResolvePath(fromPath, chain)
         local dir = fromPath:match("^(.*)/[^/]+$") or ""
@@ -2161,7 +2159,6 @@ local function GrimeraLoadIris()
     if not ok then
         error("Iris failed to load: " .. tostring(IrisLib), 0)
     end
-    print("[grimera] Iris ready")
     return IrisLib
 end
 
@@ -2247,7 +2244,6 @@ do
             end
         end)
     end
-    print("[grimera] Iris initialised in " .. tostring(irisParent))
 end
 
 _G._417_shutdown = function()
@@ -4740,6 +4736,7 @@ do
     end)
 end
 
+do
 local lagGuard = {
 	strength = 0,
 	spikeHold = 0,
@@ -5457,6 +5454,7 @@ ToggleLaggerHUD = function()
 end
 _G._417_toggleLagger = ToggleLaggerHUD
 _G._417_peptideFrame = PeptideFrame
+end
 
 local lastBallId = nil
 do
@@ -5561,7 +5559,6 @@ do
         _G._417_pry = parryFunction
         _G._417_pryPatched = pryPatched
         if not pryPatched then
-            print("[grimera] fireserver: PRY patch could not be applied")
         end
         local pd = Replion.Client:WaitReplion("Data")
         local durations = { 1.5, 1.25, 1, 0.75, 0.625 }
@@ -5921,7 +5918,6 @@ _G._417_touchParry = function()
         if parryFn then
             if not cache.pathNotified then
                 cache.pathNotified = true
-                print("[grimera] mobile parry: game block entry")
             end
             _G._417_bindParryCall(parryFn, false, "Touch", "Button", os.clock() - 0.04 - math.random() * 0.06)
             return true
@@ -5929,7 +5925,6 @@ _G._417_touchParry = function()
         if handler then
             if not cache.pathNotified then
                 cache.pathNotified = true
-                print("[grimera] mobile parry: game block handler")
             end
             _G._417_bindParryCall(handler, false, "Touch", "Button", os.clock())
             return true
@@ -6268,7 +6263,6 @@ _G._417_touchParryRemote = function()
     _G._417_bindParryCall(report.Send, report, "Touch", "Button", os.clock() - 0.04 - math.random() * 0.06)
     if not cache.reportNotified then
         cache.reportNotified = true
-        print("[grimera] mobile parry: direct BlockPressInput fallback")
     end
     return true
 end
@@ -8622,6 +8616,9 @@ function BuildGrimeraUI()
         _G._417_windowWidget = window
         if _G._417_windowSetupInstance ~= windowInstance then
             _G._417_windowSetupInstance = windowInstance
+            pcall(function()
+                windowInstance.WindowButton.Content.TitleBar.CloseButton.Visible = false
+            end)
             pcall(GrimeraSweepStaleUi, _configGen)
             task.spawn(function()
                 local gen = _G._417_gen
@@ -9616,8 +9613,7 @@ do
     task.delay(1.5, GrimeraApplyViewportLayout)
 end
 
-if GrimeraIsTouch then
-    do
+do
         local host = game:FindFirstChild("CoreGui") or LocalPlayer:WaitForChild("PlayerGui")
         local gui = Instance.new("ScreenGui")
         gui.Name = "Grimera_mobile_toggle"
@@ -9629,14 +9625,14 @@ if GrimeraIsTouch then
 
         local btn = Instance.new("TextButton")
         btn.Name = "GrimeraMenuButton"
-        btn.Size = UDim2.fromOffset(60, 60)
+        btn.Size = UDim2.fromOffset(42, 42)
         btn.Position = CfgPos.decUDim2(config.hud_mobile_pos, UDim2.new(1, -76, 0, 94))
         btn.BackgroundColor3 = VANTA_CARD
         btn.BackgroundTransparency = 0.08
         btn.BorderSizePixel = 0
-        btn.Text = "V"
+        btn.Text = "G"
         btn.TextColor3 = RED_GLOW
-        btn.TextSize = 27
+        btn.TextSize = 20
         btn.Font = Enum.Font.ArialBold
         btn.AutoButtonColor = false
         btn.Parent = gui
@@ -9659,5 +9655,4 @@ if GrimeraIsTouch then
         end)
 
         _G._417_mobile_toggle = btn
-    end
 end
